@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Substrate</title>
+  <meta name="description" content="An incremental game about fabricating ever stranger computers, from relay logic to Matrioshka brains.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%239B7BFF'/%3E%3Cstop offset='.5' stop-color='%235EE0D6'/%3E%3Cstop offset='1' stop-color='%23F2C46B'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='3' y='3' width='26' height='26' fill='%23121A44' stroke='url(%23g)' stroke-width='2.5'/%3E%3Crect x='11' y='11' width='10' height='10' fill='url(%23g)'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app">
+    <header class="top">
+      <div class="brand">
+        <h1 class="wordmark">substrate</h1>
+        <span class="node" id="node"></span>
+      </div>
+      <div class="readout">
+        <div class="bank" id="bank">0 FLOP</div>
+        <div class="rate" id="rate">0 FLOP/s</div>
+      </div>
+      <div class="top-actions"><button class="ghost" id="statsBtn">Stats and save</button></div>
+    </header>
+
+    <aside class="panel fab" aria-label="Fabricate">
+      <div class="panel-head">
+        <h2>Fabricate</h2>
+        <div class="seg" id="buyAmt" role="group" aria-label="Purchase quantity">
+          <button data-amt="1" aria-pressed="true">×1</button>
+          <button data-amt="10" aria-pressed="false">×10</button>
+          <button data-amt="100" aria-pressed="false">×100</button>
+          <button data-amt="max" aria-pressed="false">Max</button>
+        </div>
+      </div>
+      <ul id="gens"></ul>
+    </aside>
+
+    <main class="stage">
+      <div class="buffs" id="buffs" aria-live="polite"></div>
+      <div class="die-wrap" id="dieWrap">
+        <canvas id="die" tabindex="0" role="button" aria-label="Execute instructions on the die"></canvas>
+      </div>
+      <p class="hint" id="hint">Click the die to execute instructions by hand.</p>
+    </main>
+
+    <aside class="panel res" aria-label="Research">
+      <div class="panel-head"><h2>Research</h2></div>
+      <ul id="ups"></ul>
+      <p class="researched" id="researched"></p>
+      <section class="shrink" aria-labelledby="shrinkTitle">
+        <h3 id="shrinkTitle">Node shrink</h3>
+        <p>Retool the fab at a smaller process node. Everything resets except photomasks, and each one adds 5% to all output for good.</p>
+        <dl class="shrink-stats">
+          <dt>Photomasks</dt><dd id="masks">0</dd>
+          <dt>Gained on shrink</dt><dd id="pending">0</dd>
+        </dl>
+        <button class="primary" id="shrinkBtn" disabled>Shrink</button>
+        <p class="fine" id="shrinkNote"></p>
+      </section>
+    </aside>
+
+    <footer class="log" id="log" aria-live="polite"></footer>
+  </div>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <dialog id="stats">
+    <form method="dialog" class="dlg">
+      <h2>Stats and save</h2>
+      <dl class="stat-list" id="statList"></dl>
+      <label for="saveText">Save data</label>
+      <textarea id="saveText" rows="4" spellcheck="false" placeholder="Export to copy your save, or paste one here and import it."></textarea>
+      <div class="dlg-actions">
+        <button type="button" class="ghost" id="exportBtn">Export</button>
+        <button type="button" class="ghost" id="importBtn">Import</button>
+        <button type="button" class="ghost danger" id="resetBtn">Wipe save</button>
+        <button class="ghost" value="close">Close</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
