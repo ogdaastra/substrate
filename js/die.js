@@ -270,10 +270,28 @@ export class Die {
     // Sheen that follows the pointer tilt (the 3D scene lights the die itself).
     if (!this.opaque) this.drawSheen(x, dt);
 
+    this.drawHeat(x);
     this.drawPulses(x, dt, rate);
     this.drawFx(x, dt);
     this.drawAnomaly(x, dt);
     x.globalCompositeOperation = 'source-over';
+  }
+
+  // Hot spots bloom on the die as thermal load passes 80%.
+  drawHeat(x) {
+    const hot = Math.min(1, Math.max(0, ((this.load || 0) - 0.8) / 0.5));
+    if (!hot) return;
+    const { o, D, t } = this;
+    for (const [fx, fy, ph] of [[0.34, 0.4, 0], [0.64, 0.58, 2.1], [0.5, 0.27, 4.2], [0.3, 0.72, 1.3]]) {
+      const cx = o + fx * D, cy = o + fy * D, r = D * (0.16 + 0.05 * Math.sin(t * 1.7 + ph));
+      const g = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+      const a = hot * (0.28 + 0.1 * Math.sin(t * 6 + ph));
+      g.addColorStop(0, `rgba(255, 120, 60, ${a})`);
+      g.addColorStop(0.5, `rgba(255, 60, 40, ${a * 0.4})`);
+      g.addColorStop(1, 'rgba(255, 40, 40, 0)');
+      x.fillStyle = g;
+      x.fillRect(cx - r, cy - r, r * 2, r * 2);
+    }
   }
 
   drawSheen(x, dt) {

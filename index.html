@@ -13,7 +13,7 @@
 </head>
 <body>
   <canvas id="gl" aria-hidden="true"></canvas>
-  <div class="app" data-tab="fab">
+  <div class="app" data-side="left">
     <header class="top">
       <div class="brand">
         <h1 class="wordmark">substrate</h1>
@@ -21,14 +21,29 @@
       </div>
       <div class="readout">
         <div class="bank"><span id="bankNum">0</span><span class="unit" id="bankUnit">FLOP</span></div>
-        <div class="rate-line"><span class="rate" id="rate">0 FLOP/s</span><span class="hand" id="handRate"></span></div>
+        <div class="rate-line"><span class="rate" id="rate">0 FLOP/s</span><span class="hand" id="handRate"></span><span class="share" id="jobRate"></span></div>
       </div>
-      <div class="top-actions"><button class="ghost" id="statsBtn">Stats and save</button></div>
+      <div class="top-actions">
+        <button class="ghost icon" id="muteBtn" aria-pressed="false" aria-label="Mute sound">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="spk" d="M4 9h4l5-4v14l-5-4H4z"/><path class="wave" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M16 9l6 6M22 9l-6 6"/></svg>
+        </button>
+        <button class="ghost icon-l" id="achBtn" aria-label="Achievements">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 20h8"/></svg>
+          <span id="achCount">0</span>
+        </button>
+        <button class="ghost icon-l" id="statsBtn" aria-label="Stats and save">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>
+          <span class="lbl">Stats and save</span>
+        </button>
+      </div>
     </header>
 
-    <aside class="panel fab" id="fabPanel" aria-label="Fabricate">
+    <aside class="panel left" id="leftPanel" aria-label="Fab">
       <div class="panel-head">
-        <h2>Fabricate</h2>
+        <div class="subtabs" role="group" aria-label="Fab sections">
+          <button data-sec="gens" aria-pressed="true">Compute</button>
+          <button data-sec="cool" aria-pressed="false">Cooling <span class="badge" data-badge="cool"></span></button>
+        </div>
         <div class="seg" id="buyAmt" role="group" aria-label="Purchase quantity">
           <button data-amt="1" aria-pressed="true">×1</button>
           <button data-amt="10" aria-pressed="false">×10</button>
@@ -36,36 +51,79 @@
           <button data-amt="max" aria-pressed="false">Max</button>
         </div>
       </div>
-      <ul class="scroll" id="gens"></ul>
+      <ul class="scroll sec on" data-sec="gens" id="gens"></ul>
+      <div class="scroll sec" data-sec="cool">
+        <p class="intro">Every machine sheds heat. Past your cooling capacity the fab throttles, and overclocking makes heat climb with the square of the clock.</p>
+        <ul id="coolers"></ul>
+      </div>
     </aside>
 
     <main class="stage" id="stage">
       <div class="buffs" id="buffs" aria-live="polite"></div>
-      <div class="die-wrap" id="dieWrap"></div>
+      <div class="chip-zone" id="chipZone"><div class="die-wrap" id="dieWrap"></div></div>
       <p class="hint" id="hint"></p>
+      <section class="thermal" id="thermal" aria-label="Thermals">
+        <div class="th-row">
+          <span class="th-label">Thermal load</span>
+          <span class="th-pct" id="thPct">0%</span>
+          <span class="th-state" id="thState">Nominal</span>
+        </div>
+        <div class="th-bar" aria-hidden="true"><span class="th-fill" id="thFill"></span><span class="th-cap"></span></div>
+        <div class="th-row th-nums">
+          <span>Heat <b id="thHeat">0 W</b></span>
+          <span>Cooling <b id="thCool">0 W</b></span>
+        </div>
+        <label class="th-clock"><span>Clock</span><input type="range" id="clock" min="0.5" max="2" step="0.05" value="1"><output id="clockOut" for="clock">1.00×</output></label>
+      </section>
       <button class="exec-key" id="execKey">Execute instructions (Enter)</button>
     </main>
 
-    <nav class="tabs" id="tabs" aria-label="Panels">
-      <button data-tab="fab" aria-pressed="true">Fabricate</button>
-      <button data-tab="res" aria-pressed="false">Research <span class="badge" id="resBadge"></span></button>
+    <nav class="tabs" id="tabs" aria-label="Sections">
+      <button data-sec="gens" aria-pressed="true">Build</button>
+      <button data-sec="cool" aria-pressed="false">Cool<span class="badge" data-badge="cool"></span></button>
+      <button data-sec="res" aria-pressed="false">Research<span class="badge" data-badge="res"></span></button>
+      <button data-sec="jobs" aria-pressed="false">Jobs<span class="badge" data-badge="jobs"></span></button>
+      <button data-sec="masks" aria-pressed="false">Masks<span class="badge" data-badge="masks"></span></button>
     </nav>
 
-    <aside class="panel res" id="resPanel" aria-label="Research">
-      <div class="panel-head"><h2>Research</h2></div>
-      <div class="scroll">
-      <ul id="ups"></ul>
-      <p class="researched" id="researched"></p>
-      <section class="shrink" aria-labelledby="shrinkTitle">
-        <h3 id="shrinkTitle">Node shrink</h3>
-        <p>Retool the fab at a smaller process node. Everything resets except photomasks, and each one adds 5% to all output for good.</p>
-        <dl class="shrink-stats">
-          <dt>Photomasks</dt><dd id="masks">0</dd>
-          <dt>Gained on shrink</dt><dd id="pending">0</dd>
-        </dl>
-        <button class="primary" id="shrinkBtn" disabled>Shrink</button>
-        <p class="fine" id="shrinkNote"></p>
-      </section>
+    <aside class="panel right" id="rightPanel" aria-label="Lab">
+      <div class="panel-head">
+        <div class="subtabs" role="group" aria-label="Lab sections">
+          <button data-sec="res" aria-pressed="true">Research <span class="badge" data-badge="res"></span></button>
+          <button data-sec="jobs" aria-pressed="false">Workloads <span class="badge" data-badge="jobs"></span></button>
+          <button data-sec="masks" aria-pressed="false">Masks <span class="badge" data-badge="masks"></span></button>
+        </div>
+      </div>
+      <div class="scroll sec on" data-sec="res">
+        <ul id="ups"></ul>
+        <p class="researched" id="researched"></p>
+      </div>
+      <div class="scroll sec" data-sec="jobs">
+        <p class="intro">Workloads borrow a share of your compute. Each completion pays a lasting reward, and the next run of that workload is 4× larger.</p>
+        <label class="slider"><span>Share of compute</span><input type="range" id="alloc" min="0.05" max="0.9" step="0.05" value="0.25"><output id="allocOut" for="alloc">25%</output></label>
+        <p class="fine pad" id="slots"></p>
+        <ul id="jobs"></ul>
+      </div>
+      <div class="scroll sec" data-sec="masks">
+        <section class="shrink" aria-labelledby="shrinkTitle">
+          <h3 id="shrinkTitle">Node shrink</h3>
+          <p>Retool the fab at a smaller process node. Hardware, cooling, research and workloads reset. You keep photomasks, perks and achievements. Every unspent photomask adds 10% to all output.</p>
+          <dl class="shrink-stats">
+            <dt>Photomasks</dt><dd id="masks">0</dd>
+            <dt>Unspent bonus</dt><dd id="maskBonus">+0%</dd>
+            <dt>Gained on shrink</dt><dd id="pending">0</dd>
+          </dl>
+          <button class="primary" id="shrinkBtn" disabled>Shrink</button>
+          <p class="fine" id="shrinkNote"></p>
+        </section>
+        <h3 class="sub">Perks</h3>
+        <p class="fine pad">Spend photomasks on permanent upgrades. Spent masks no longer add their 10%.</p>
+        <ul id="perks"></ul>
+        <div class="autos" id="autos" hidden>
+          <h3 class="sub">Automation</h3>
+          <label class="switch" id="autoFabRow"><input type="checkbox" id="autoFab"><span>Fab automation</span></label>
+          <label class="switch" id="autoResRow"><input type="checkbox" id="autoRes"><span>Research automation</span></label>
+        </div>
       </div>
     </aside>
 
@@ -79,6 +137,7 @@
     <form method="dialog" class="dlg">
       <h2>Stats and save</h2>
       <dl class="stat-list" id="statList"></dl>
+      <label class="slider vol"><span>Volume</span><input type="range" id="vol" min="0" max="1" step="0.05"><output id="volOut" for="vol"></output></label>
       <label for="saveText">Save data</label>
       <textarea id="saveText" rows="4" spellcheck="false" placeholder="Export to copy your save, or paste one here and import it."></textarea>
       <div class="dlg-actions">
@@ -87,6 +146,15 @@
         <button type="button" class="ghost danger" id="resetBtn">Wipe save</button>
         <button class="ghost" value="close">Close</button>
       </div>
+    </form>
+  </dialog>
+
+  <dialog id="achDlg" class="wide">
+    <form method="dialog" class="dlg">
+      <div class="dlg-head"><h2>Achievements</h2><span class="ach-sum" id="achSum"></span></div>
+      <p class="fine">Each one adds 1% to all output, for good. They survive node shrinks.</p>
+      <ul class="ach-grid" id="achGrid"></ul>
+      <div class="dlg-actions"><button class="ghost" value="close">Close</button></div>
     </form>
   </dialog>
 
