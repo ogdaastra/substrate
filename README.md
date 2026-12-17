@@ -12,7 +12,11 @@ No build step. Serve the folder and open it:
 python3 -m http.server 8080
 ```
 
-Then visit http://localhost:8080. It also works as-is on GitHub Pages.
+Then visit http://localhost:8080.
+
+## Deploy
+
+Every push to `main` deploys to Azure Static Web Apps through the workflow in `.github/workflows/`. Pull requests get their own preview environment.
 
 ## How it works
 
