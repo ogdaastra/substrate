@@ -21,6 +21,18 @@ function load() {
 let s = load();
 const save = () => { try { localStorage.setItem(G.SAVE_KEY, G.serialize(s)); } catch { /* storage full or blocked */ } };
 
+// Click numbers are DOM text over the 3D chip: crisp at any resolution, and they grow as they rise toward you.
+const floats = $('floats');
+function floatText({ x, y }, text) {
+  const el = document.createElement('span');
+  el.className = 'float';
+  el.textContent = text;
+  el.style.left = `${x}px`; el.style.top = `${y}px`;
+  el.addEventListener('animationend', () => el.remove());
+  floats.append(el);
+  if (floats.childElementCount > 24) floats.firstChild.remove();
+}
+
 // Clicks feed an exponential moving average, so steady clicking shows up as FLOP/s.
 let hand = 0;
 let scene = null;
@@ -29,8 +41,11 @@ const hooks = {
   onClick(x, y) {
     const v = G.click(s, Date.now());
     hand += v / HAND_TAU;
-    die.burst(x, y, '+' + fmt(v));
-    scene?.shock(x, y);
+    if (scene) {
+      die.burst(x, y);
+      scene.shock(x, y);
+      floatText(scene.project(x, y), '+' + fmt(v));
+    } else die.burst(x, y, '+' + fmt(v));
     if (s.clicks >= 12) hint.hidden = true;
   },
   onAnomaly(x, y) {
@@ -45,7 +60,7 @@ const hooks = {
 // Prefer the WebGL scene; fall back to the flat canvas if WebGL is unavailable.
 let die;
 try {
-  die = new Die(document.createElement('canvas'), hooks, mobile ? 1024 : 1280);
+  die = new Die(document.createElement('canvas'), hooks, mobile ? 1024 : 1280, mobile ? 512 : 768);
   die.layout(s.seed, gridFor(s.node));
   const { Scene3D } = await import('./scene.js');
   scene = new Scene3D($('gl'), $('stage'), die, { reduced, mobile });

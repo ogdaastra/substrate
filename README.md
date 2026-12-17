@@ -34,7 +34,7 @@ Every push to `main` deploys to Azure Static Web Apps through the workflow in `.
 | `js/data.js` | Hardware tiers, research and process nodes |
 | `js/game.js` | Pure game logic: rates, purchases, prestige, saves |
 | `js/die.js` | 2D canvas renderer for the die floor plan (also the WebGL texture) |
-| `js/scene.js` | three.js scene: package, wafer, particles, bloom |
+| `js/scene.js` | three.js scene: package, wafer, GPU particles, bloom, adaptive resolution |
 | `js/clock.js` | Worker that keeps the tab title counting in background tabs |
 | `vendor/three.min.js` | Minified subset of three.js 0.187 (MIT, see `vendor/THREE-LICENSE`) |
 | `js/ui.js` | DOM panels |

@@ -46,7 +46,9 @@ function glyph(x, p, cx, cy, r, k) {
 
 export class Die {
   // fixed > 0: render at a fixed size into an offscreen canvas (used as a WebGL texture).
-  constructor(canvas, { onClick, onAnomaly }, fixed = 0) {
+  // fixed > 0 (WebGL mode): the floor plan is a static texture of that size, and the moving parts
+  // (pulses, flashes, ripples) go on a separate, smaller transparent canvas of size overlay.
+  constructor(canvas, { onClick, onAnomaly }, fixed = 0, overlay = 768) {
     Object.assign(this, { c: canvas, ctx: canvas.getContext('2d'), onClick, onAnomaly });
     this.stat = document.createElement('canvas');
     this.glow = document.createElement('canvas');
@@ -54,7 +56,8 @@ export class Die {
     this.pulses = []; this.fx = []; this.anomaly = null; this.t = 0; this.sheen = 0; this.sheenNow = 0;
     this.lit = new Array(TIERS).fill(0); this.palette = [];
     this.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (fixed) { this.opaque = true; this.setSize(fixed, 1); return; }
+    this.version = 0;
+    if (fixed) { this.opaque = true; this.overlayS = overlay; this.setSize(fixed, 1); return; }
     new ResizeObserver(() => this.resize()).observe(canvas);
     canvas.addEventListener('pointerdown', e => this.pointer(e));
   }
@@ -117,7 +120,8 @@ export class Die {
   setSize(S, dpr) {
     if (S === this.S) return;
     this.S = S; this.dpr = dpr;
-    for (const cv of [this.c, this.stat, this.glow]) cv.width = cv.height = S;
+    for (const cv of [this.stat, this.glow]) cv.width = cv.height = S;
+    this.c.width = this.c.height = this.opaque ? this.overlayS : S;
     this.bloom.width = this.bloom.height = Math.max(1, Math.round(S / 6));
     this.drawStatic();
   }
@@ -193,11 +197,12 @@ export class Die {
     x.save();
     x.globalCompositeOperation = 'lighter';
     x.imageSmoothingQuality = 'high';
-    x.globalAlpha = 0.9;
+    x.globalAlpha = this.opaque ? 0.4 : 0.9;
     x.drawImage(this.bloom, 0, 0, S, S);
     x.globalAlpha = 1;
     x.drawImage(this.glow, 0, 0);
     x.restore();
+    this.version++;
   }
 
   spawnAnomaly() {
@@ -206,7 +211,8 @@ export class Die {
   }
 
   burst(cx, cy, text) {
-    this.fx.push({ k: 'ripple', x: cx, y: cy, t: 0 }, { k: 'text', x: cx, y: cy, t: 0, s: text });
+    this.fx.push({ k: 'ripple', x: cx, y: cy, t: 0 });
+    if (text) this.fx.push({ k: 'text', x: cx, y: cy, t: 0, s: text });
     if (this.fx.length > 700) this.fx.splice(0, this.fx.length - 700);
   }
 
@@ -241,8 +247,15 @@ export class Die {
     if (!this.S || !this.n) return;
     this.t += dt;
     const { ctx: x, o, cs, n, S, D } = this;
-    x.clearRect(0, 0, S, S);
-    x.drawImage(this.stat, 0, 0);
+    if (this.opaque) {
+      const k = this.overlayS / S;
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      x.clearRect(0, 0, this.overlayS, this.overlayS);
+      x.setTransform(k, 0, 0, k, 0, 0);
+    } else {
+      x.clearRect(0, 0, S, S);
+      x.drawImage(this.stat, 0, 0);
+    }
     x.globalCompositeOperation = 'lighter';
 
     // Thin-film frame: the iridescence of a polished wafer edge.
