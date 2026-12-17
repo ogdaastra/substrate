@@ -18,6 +18,10 @@
       <div class="brand">
         <h1 class="wordmark">substrate</h1>
         <span class="node" id="node"></span>
+        <div class="rank" id="rank" title="Engineer rank: earn XP from directives, discoveries and achievements">
+          <span class="rank-txt"><b id="rankNum">Rank 0</b> <span id="rankTitle">Intern</span></span>
+          <span class="xp-bar" aria-hidden="true"><span id="xpFill"></span></span>
+        </div>
       </div>
       <div class="readout">
         <div class="bank"><span id="bankNum">0</span><span class="unit" id="bankUnit">FLOP</span></div>
@@ -60,8 +64,27 @@
 
     <main class="stage" id="stage">
       <div class="buffs" id="buffs" aria-live="polite"></div>
+      <div class="combo" id="combo" aria-hidden="true"><b id="comboN"></b><span id="comboX"></span></div>
+      <div class="splash" id="splash" aria-live="polite"></div>
       <div class="chip-zone" id="chipZone"><div class="die-wrap" id="dieWrap"></div></div>
       <p class="hint" id="hint"></p>
+      <section class="directive" id="dir" aria-label="Directive">
+        <div class="dir-head">
+          <span class="dir-tag">Directive</span>
+          <span class="dir-streak" id="dirStreak"></span>
+          <button class="dir-skip" id="dirSkip" title="Skip this directive. Your streak resets." aria-label="Skip directive. Your streak resets.">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5"/></svg>
+          </button>
+        </div>
+        <div class="dir-main"><span class="dir-text" id="dirText"></span><span class="dir-num" id="dirNum"></span></div>
+        <div class="dir-bar" aria-hidden="true"><span id="dirFill"></span></div>
+        <div class="dir-reward" id="dirReward"></div>
+      </section>
+      <div class="momentum" id="mom" title="Momentum builds as you click, buy and complete directives. Fill it for overdrive.">
+        <span class="mom-label" id="momLabel">Momentum</span>
+        <span class="mom-bar" aria-hidden="true"><span id="momFill"></span></span>
+        <span class="mom-val" id="momVal">×1.00</span>
+      </div>
       <section class="thermal" id="thermal" aria-label="Thermals">
         <div class="th-row">
           <span class="th-label">Thermal load</span>
@@ -154,6 +177,7 @@
 
   <div class="toasts" id="toasts" aria-live="polite"></div>
   <div class="floats" id="floats" aria-hidden="true"></div>
+  <div class="od-edge" aria-hidden="true"></div>
 
   <dialog id="stats">
     <form method="dialog" class="dlg">
@@ -174,7 +198,7 @@
   <dialog id="achDlg" class="wide">
     <form method="dialog" class="dlg">
       <div class="dlg-head"><h2>Achievements</h2><span class="ach-sum" id="achSum"></span></div>
-      <p class="fine">Each one adds 1% to all output, for good. They survive node shrinks.</p>
+      <p class="fine">Each one adds 1% to all output and 20 XP, for good. They survive node shrinks.</p>
       <ul class="ach-grid" id="achGrid"></ul>
       <div class="dlg-actions"><button class="ghost" value="close">Close</button></div>
     </form>

@@ -102,7 +102,7 @@ export class Scene3D {
     this.scene.add(new AmbientLight('#8C9BFF', 0.5));
     const key = new DirectionalLight('#ffffff', 1.3); key.position.set(-2, 3, 4); this.scene.add(key);
     this.light = new PointLight('#5EE0D6', 3, 0, 2); this.scene.add(this.light);
-    this.lightBase = new Color('#5EE0D6'); this.lightFlash = new Color('#ffffff'); this.lightHot = new Color('#FF6A3D'); this.lightNow = new Color(); this.heat = 0; this.hot = 0;
+    this.lightBase = new Color('#5EE0D6'); this.lightFlash = new Color('#ffffff'); this.lightHot = new Color('#FF6A3D'); this.lightOver = new Color('#FFB86B'); this.lightNow = new Color(); this.heat = 0; this.hot = 0; this.over = false; this.od = 0;
 
     this.buildWafer();
     this.buildChip();
@@ -355,15 +355,18 @@ export class Scene3D {
     // Running hot tints the key light toward orange and makes it flicker.
     this.hot += (Math.min(1, Math.max(0, (this.heat - 0.8) / 0.5)) - this.hot) * Math.min(1, dt * 2);
     this.lightNow.copy(this.lightBase).lerp(this.lightHot, this.hot * (0.85 + 0.15 * Math.sin(t * 9)));
+    // Overdrive: a warm, pulsing key light and the data vortex at full tilt.
+    this.od += ((this.over ? 1 : 0) - this.od) * Math.min(1, dt * 3);
+    this.lightNow.lerp(this.lightOver, this.od * (0.55 + 0.25 * Math.sin(t * 6)));
     this.light.color.copy(this.lightNow).lerp(this.lightFlash, this.glow);
-    this.light.intensity = 3 + this.glow * 9 + this.hot * 2;
+    this.light.intensity = 3 + this.glow * 9 + this.hot * 2 + this.od * 2.5;
     this.farShadow.position.set(0.18 - camX * 0.25, -0.22 - camY * 0.25, WAFER_Z + 0.01);
 
     this.wafer.rotation.z += dt * 0.01;
     const wu = this.waferMat.uniforms;
     wu.uTime.value = t; wu.uShift.value = this.tx;
 
-    const sp = (this.reduced ? 0.3 : 1) * (0.18 + Math.min(1.3, Math.log10(rate + 1) * 0.065)) * (1 + this.kick * 2.5);
+    const sp = (this.reduced ? 0.3 : 1) * (0.18 + Math.min(1.3, Math.log10(rate + 1) * 0.065)) * (1 + this.kick * 2.5) * (1 + this.od * 1.4);
     this.flow += dt * sp;
     this.dustMat.uniforms.uFlow.value = this.flow;
 

@@ -2,7 +2,7 @@ import { Die } from './die.js';
 import { UI } from './ui.js';
 import { Sound } from './audio.js';
 import * as G from './game.js';
-import { GENERATORS, UPGRADES, COOLERS, PERKS, THEOREMS, TESTS, nodeName, lower } from './data.js';
+import { GENERATORS, UPGRADES, COOLERS, PERKS, THEOREMS, TESTS, OVERDRIVE, RANK_BONUS, rankTitle, nodeName, lower } from './data.js';
 import { fmt, fmtTime } from './format.js';
 
 const gridFor = node => Math.min(36 + node * 4, 72);
@@ -24,9 +24,9 @@ const save = () => { try { localStorage.setItem(G.SAVE_KEY, G.serialize(s)); } c
 
 // Click numbers are DOM text over the 3D chip: crisp at any resolution, and they grow as they rise toward you.
 const floats = $('floats');
-function floatText({ x, y }, text) {
+function floatText({ x, y }, text, cls = '') {
   const el = document.createElement('span');
-  el.className = 'float';
+  el.className = `float ${cls}`;
   el.textContent = text;
   el.style.left = `${x}px`; el.style.top = `${y}px`;
   el.addEventListener('animationend', () => el.remove());
@@ -45,22 +45,31 @@ let scene = null;
 
 const hooks = {
   onClick(x, y) {
-    const v = G.click(s, Date.now());
+    const { v, crit, combo } = G.click(s, Date.now());
     hand += v / HAND_TAU;
+    const txt = (crit ? 'CRIT +' : '+') + fmt(v);
     if (scene) {
       die.burst(x, y);
-      scene.shock(x, y);
-      floatText(scene.project(x, y), '+' + fmt(v));
-    } else die.burst(x, y, '+' + fmt(v));
-    sfx.click();
+      scene.shock(x, y, crit);
+      floatText(scene.project(x, y), txt, crit ? 'crit' : combo >= 25 ? 'hot' : '');
+    } else die.burst(x, y, txt);
+    sfx.click(combo);
+    if (crit) sfx.crit();
+    ui.combo(combo, crit);
     if (s.clicks >= 12) hint.hidden = true;
   },
   onAnomaly(x, y) {
     const r = G.collectAnomaly(s, Date.now());
-    sfx.rayCollect();
     scene?.shock(x, y, true);
-    scene?.flash('#F2C46B');
-    ui.toast(r.title, r.text);
+    if (r.nova) {
+      sfx.supernova();
+      scene?.flash('#FFFFFF');
+      ui.splash('Supernova', r.text, 'nova');
+    } else {
+      sfx.rayCollect();
+      scene?.flash('#F2C46B');
+      ui.toast(r.title, r.text);
+    }
     ui.log(`Cosmic-ray strike collected: ${r.title.toLowerCase()}`);
   },
 };
@@ -90,6 +99,7 @@ function restart(msg) {
   scene?.onLayout();
   hint.hidden = s.clicks >= 12;
   wasHot = false;
+  lastRank = s.rank;
   save();
   ui.update(Date.now());
   ui.log(msg);
@@ -99,6 +109,7 @@ function buyRow(kind, list, buy, owned, sound, id, amt) {
   const i = list.findIndex(x => x.id === id), x = list[i], n0 = owned()[id];
   const n = amt === 'max' ? G.maxAffordable(x.base, n0, s.bank, G.growthOf(s, kind)) : amt;
   if (!buy(s, id, n)) { sfx.denied(); return null; }
+  G.pump(s, 0.02, Date.now());
   sound(i);
   ui.flash(id);
   ui.update(Date.now());
@@ -121,6 +132,7 @@ const ui = new UI(s, {
   },
   buyUp(id) {
     if (!G.buyUp(s, id)) { sfx.denied(); return; }
+    G.pump(s, 0.04, Date.now());
     sfx.research();
     ui.log(`Researched ${lower(UPGRADES.find(u => u.id === id).name)}`);
     scene?.flash('#5EE0D6');
@@ -129,6 +141,7 @@ const ui = new UI(s, {
   buyPerk(id) {
     const p = PERKS.find(x => x.id === id);
     if (!G.buyPerk(s, id)) { if (!s.perks.includes(id)) sfx.denied(); return; }
+    G.pump(s, 0.06, Date.now());
     sfx.perk();
     ui.log(`Perk installed: ${lower(p.name)}`);
     scene?.flash('#9B7BFF');
@@ -174,6 +187,12 @@ const ui = new UI(s, {
   setAlloc(v) { s.jobs.alloc = Math.min(0.9, Math.max(0.05, v)); sfx.dial(1 + v); ui.update(Date.now()); },
   setClock(v) { G.setClock(s, v); sfx.dial(s.clock); ui.update(Date.now()); },
   setAuto(k, on) { s.auto[k] = on; sfx.ui(); },
+  skipDir() {
+    if (s.streak >= 3 && !confirm(`Skip this directive? Your streak of ${s.streak} resets.`)) return;
+    G.skipDirective(s);
+    sfx.ui();
+    ui.update(Date.now());
+  },
   toggleMute() { sfx.setMuted(!sfx.muted); ui.setSound(sfx.muted, sfx.vol); sfx.ui(); },
   setVol(v) { sfx.setVol(v); ui.setSound(sfx.muted, sfx.vol); sfx.ui(); },
   ui: () => sfx.ui(),
@@ -207,7 +226,7 @@ const ui = new UI(s, {
 });
 
 ui.setSound(sfx.muted, sfx.vol);
-let wasHot = false;
+let wasHot = false, lastRank = s.rank, wasOD = false, lastMile = 0;
 const off = G.offline(s, Date.now());
 die.update(s.owned);
 hint.textContent = matchMedia('(pointer: coarse)').matches ? 'Tap the chip to execute instructions by hand.' : 'Click the chip to execute instructions by hand.';
@@ -279,6 +298,7 @@ function slowTick(now) {
     sfx.achievement();
     scene?.flash('#A0FFCF');
   }
+  engage(now);
   const bought = G.autoStep(s);
   if (bought[0]?.[0] === 'shrink') {
     sfx.shrink();
@@ -299,6 +319,50 @@ function slowTick(now) {
   sfx.hum(G.totalRate(s, now), th.load);
 }
 
+// Directives, discoveries, milestones and rank-ups.
+function engage(now) {
+  const d = G.checkDirective(s, now);
+  if (d) {
+    ui.dirDone(d);
+    sfx.directive(d.streak);
+    ui.log(`Directive complete: ${lower(d.d.text)}. Streak ${d.streak}.`);
+    scene?.flash('#5EE0D6');
+  }
+  const g = G.checkDiscovery(s);
+  if (g) {
+    ui.splash('New architecture', g.name, 'disc', g.color);
+    ui.log(`Discovered: ${lower(g.name)}`);
+    sfx.discovery();
+    scene?.flash(g.color);
+  }
+  const m = G.checkMilestone(s);
+  if (m && now - lastMile > 12000) {
+    lastMile = now;
+    ui.splash(fmt(m.v, 'FLOP/s'), m.record ? 'New all-time record' : 'New peak this run', 'mile');
+    sfx.milestone(m.record);
+  }
+  if (s.rank > lastRank) {
+    ui.splash(`Rank ${s.rank}`, `${rankTitle(s.rank)} · +${Math.round(s.rank * RANK_BONUS * 100)}% output`, 'rank');
+    ui.log(`Promoted to rank ${s.rank}: ${rankTitle(s.rank).toLowerCase()}`);
+    sfx.rankUp();
+    scene?.flash('#9B7BFF');
+  }
+  lastRank = s.rank;
+}
+
+// Overdrive starts from many places (clicks, purchases, directives, rays), so its effects key off the buff itself.
+function overdrive(now) {
+  const on = G.overdriveLeft(s, now) > 0;
+  if (on && !wasOD) {
+    ui.splash('Overdrive', `All output and execution ×${OVERDRIVE.mult} for ${OVERDRIVE.secs}s`, 'od');
+    sfx.overdrive();
+    scene?.flash('#FFB86B');
+    ui.update(now);
+  }
+  if (scene) scene.over = on;
+  wasOD = on;
+}
+
 const setTitle = () => { document.title = `${fmt(s.bank, 'FLOP')} | Substrate`; };
 
 let uiAcc = 0, titleAcc = 0, slowAcc = 0;
@@ -308,6 +372,7 @@ function loop() {
     if (!die.anomaly) { die.spawnAnomaly(); sfx.raySpawn(); ui.log('Cosmic-ray strike on the chip. Click it before it decays.'); }
     s.nextAnomaly = G.anomalyInterval(s);
   }
+  overdrive(now);
   const rate = G.totalRate(s, now) + hand;
   die.frame(anim, rate);
   scene?.render(anim, rate);
