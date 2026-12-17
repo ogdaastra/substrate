@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fmt, fmtTime } from '../js/format.js';
 import * as G from '../js/game.js';
-import { GENERATORS, UPGRADES, JOBS, ACHIEVEMENTS, MASK_BASE, BASE_COOLING, nodeName } from '../js/data.js';
+import { GENERATORS, UPGRADES, JOBS, ACHIEVEMENTS, TESTS, MASK_BASE, MASK_POW, AXIOM_BASE, AXIOM_POW, BASE_COOLING, nodeName } from '../js/data.js';
 
 const near = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b));
 const relay = GENERATORS[0].rate, cmos = GENERATORS[1].rate;
@@ -43,7 +43,7 @@ test('buying and research update the rate', () => {
 });
 
 test('node shrink keeps photomasks and lifetime only', () => {
-  const s = G.newState({ all: 8 * MASK_BASE, bank: 5, masks: 0, ach: ['clicks.100'] });
+  const s = G.newState({ all: 2 ** MASK_POW * MASK_BASE, bank: 5, masks: 0, ach: ['clicks.100'] });
   s.owned.relay = 40;
   assert.equal(G.pendingMasks(s), 2);
   assert.equal(G.shrink(s), 2);
@@ -51,7 +51,7 @@ test('node shrink keeps photomasks and lifetime only', () => {
   assert.equal(s.node, 1);
   assert.equal(s.bank, 0);
   assert.equal(s.owned.relay, 0);
-  assert.equal(s.all, 8 * MASK_BASE);
+  assert.equal(s.all, 2 ** MASK_POW * MASK_BASE);
   assert.deepEqual(s.ach, ['clicks.100']);
   assert.equal(G.shrink(s), 0);
 });
@@ -150,4 +150,77 @@ test('saves from before thermals get matching cooling', () => {
   const s = G.deserialize(JSON.stringify(old));
   assert.equal(G.thermal(s).throttle, 1);
   assert.ok(s.migrated);
+});
+
+test('paradigm shift trades everything for axioms', () => {
+  const s = G.newState({ all: 2 ** AXIOM_POW * AXIOM_BASE, ever: 1e40, masks: 50, perks: ['seed'], spent: 1, node: 9, ach: ['node.1'], tests: ['leaky'] });
+  assert.equal(G.pendingAxioms(s), 2);
+  assert.equal(G.paradigm(s), 2);
+  assert.equal(s.axioms, 2);
+  assert.equal(s.paradigms, 1);
+  assert.equal(s.masks, 0);
+  assert.deepEqual(s.perks, []);
+  assert.equal(s.node, 0);
+  assert.equal(s.all, 0);
+  assert.equal(s.ever, 1e40);
+  assert.deepEqual(s.ach, ['node.1']);
+  assert.deepEqual(s.tests, ['leaky']);
+  assert.ok(near(G.globalMult(s, 0), (1 + 0.5 * 2) * 1.01));
+  assert.equal(G.paradigm(s), 0);
+});
+
+test('theorems change the rules', () => {
+  const s = G.newState({ axioms: 20 });
+  assert.ok(G.buyTheorem(s, 'moore'));
+  assert.equal(G.growthOf(s, 'gen'), 1.13);
+  assert.equal(G.growthOf(s, 'cool'), 1.15);
+  assert.ok(G.buyTheorem(s, 'dennard'));
+  G.setClock(s, 5);
+  assert.equal(s.clock, 3);
+  assert.ok(G.buyTheorem(s, 'bootstrap'));
+  s.all = AXIOM_BASE;
+  G.paradigm(s);
+  assert.deepEqual(s.perks, ['autofab', 'autores']);
+  assert.equal(G.freeMasks(s), 0);
+  assert.equal(G.freeAxioms(s), 21 - 9);
+  assert.equal(G.buyTheorem(s, 'moore'), false);
+});
+
+test('stress tests constrain the run, then pay out for good', () => {
+  const s = G.newState({ node: 5, bank: 1e9 });
+  s.owned.relay = 5;
+  assert.ok(G.startTest(s, 'fanless'));
+  assert.equal(s.test, 'fanless');
+  assert.equal(s.owned.relay, 0);
+  s.bank = 1e9;
+  assert.equal(G.buyCooler(s, 'fins', 1), false);
+  assert.ok(G.buyGen(s, 'relay', 1));
+  assert.equal(G.checkTest(s), null);
+  s.run = TESTS.find(t => t.id === 'fanless').goal;
+  assert.equal(G.checkTest(s).id, 'fanless');
+  assert.equal(s.test, null);
+  assert.ok(G.buyCooler(s, 'fins', 1));
+  const c = G.coolMult(s);
+  assert.equal(c, 3);
+  assert.equal(G.startTest(s, 'fanless'), false);
+});
+
+test('a test survives a node shrink and mono caps hardware kinds', () => {
+  const s = G.newState({ node: 5, bank: 1e12 });
+  G.startTest(s, 'mono');
+  s.bank = 1e12; s.run = 1e9;
+  for (const g of GENERATORS.slice(0, 4)) assert.ok(G.buyGen(s, g.id, 1));
+  assert.equal(G.buyGen(s, GENERATORS[4].id, 1), false);
+  assert.ok(G.buyGen(s, GENERATORS[0].id, 1));
+  s.all = 16 ** MASK_POW * MASK_BASE;
+  G.shrink(s);
+  assert.equal(s.test, 'mono');
+});
+
+test('halting oracle shrinks automatically when masks would double', () => {
+  const s = G.newState({ theorems: ['halting'], masks: 2, all: 4 ** MASK_POW * MASK_BASE });
+  s.auto.shrink = true;
+  assert.deepEqual(G.autoStep(s), [['shrink']]);
+  assert.equal(s.masks, 4);
+  assert.equal(s.node, 1);
 });

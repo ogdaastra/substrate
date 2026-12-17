@@ -84,14 +84,16 @@
       <button data-sec="res" aria-pressed="false">Research<span class="badge" data-badge="res"></span></button>
       <button data-sec="jobs" aria-pressed="false">Jobs<span class="badge" data-badge="jobs"></span></button>
       <button data-sec="masks" aria-pressed="false">Masks<span class="badge" data-badge="masks"></span></button>
+      <button data-sec="theory" aria-pressed="false" hidden>Theory<span class="badge" data-badge="theory"></span></button>
     </nav>
 
     <aside class="panel right" id="rightPanel" aria-label="Lab">
       <div class="panel-head">
         <div class="subtabs" role="group" aria-label="Lab sections">
           <button data-sec="res" aria-pressed="true">Research <span class="badge" data-badge="res"></span></button>
-          <button data-sec="jobs" aria-pressed="false">Workloads <span class="badge" data-badge="jobs"></span></button>
+          <button data-sec="jobs" aria-pressed="false" aria-label="Workloads">Jobs <span class="badge" data-badge="jobs"></span></button>
           <button data-sec="masks" aria-pressed="false">Masks <span class="badge" data-badge="masks"></span></button>
+          <button data-sec="theory" aria-pressed="false" hidden>Theory <span class="badge" data-badge="theory"></span></button>
         </div>
       </div>
       <div class="scroll sec on" data-sec="res">
@@ -123,7 +125,27 @@
           <h3 class="sub">Automation</h3>
           <label class="switch" id="autoFabRow"><input type="checkbox" id="autoFab"><span>Fab automation</span></label>
           <label class="switch" id="autoResRow"><input type="checkbox" id="autoRes"><span>Research automation</span></label>
+          <label class="switch" id="autoShrinkRow"><input type="checkbox" id="autoShrink"><span>Auto-shrink when photomasks would double</span></label>
         </div>
+      </div>
+      <div class="scroll sec" data-sec="theory">
+        <section class="shrink paradigm" aria-labelledby="paradigmTitle">
+          <h3 id="paradigmTitle">Paradigm shift</h3>
+          <p>Rewrite computer science from its axioms. Everything resets, photomasks, perks and process nodes included. You keep axioms, theorems, stress-test rewards and achievements. Every axiom adds 50% to all output, for good.</p>
+          <dl class="shrink-stats">
+            <dt>Axioms</dt><dd id="axioms">0</dd>
+            <dt>Output bonus</dt><dd id="axBonus">+0%</dd>
+            <dt>Gained on shift</dt><dd id="axPending">0</dd>
+          </dl>
+          <button class="primary" id="paradigmBtn" disabled>Shift paradigm</button>
+          <p class="fine" id="paradigmNote"></p>
+        </section>
+        <h3 class="sub">Theorems</h3>
+        <p class="fine pad">Spend axioms on laws that hold in every paradigm that follows.</p>
+        <ul id="theorems"></ul>
+        <h3 class="sub">Stress tests</h3>
+        <p class="fine pad" id="testIntro"></p>
+        <ul id="tests"></ul>
       </div>
     </aside>
 

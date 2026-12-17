@@ -1,9 +1,10 @@
 export const GROWTH = 1.15;
 export const MASK_BASE = 1e9;
+export const MASK_POW = 4; // photomasks grow with the fourth root of total compute
 export const MASK_BONUS = 0.1;
 
 const gen = (id, name, blurb, base, rate, color, pattern, ups) => ({ id, name, blurb, base, rate, color, pattern, ups });
-const HEAT = {relay: 0.89, cmos: 5.2, core: 28, photonic: 150, neuro: 830, annealer: 4200, topo: 20000, femto: 96000, reversible: 1.3e5, dyson: 2e6, matrioshka: 8.7e6, bekenstein: 3.7e7}; // watts per unit
+const HEAT = {relay: 0.89, cmos: 5.2, core: 28, photonic: 150, neuro: 830, annealer: 4200, topo: 20000, femto: 96000, reversible: 1.3e5, dyson: 2e6, matrioshka: 8.7e6, bekenstein: 3.7e7, ctc: 1.6e8, vacuum: 6.6e8, hogarth: 2.8e9, omega: 1.2e10}; // watts per unit
 
 export const GENERATORS = [
   gen('relay', 'Relay logic gate', 'Clacking electromechanical switches. Slow, loud, honest.', 12, 0.24, '#E8A25C', 'dots',
@@ -30,6 +31,15 @@ export const GENERATORS = [
     ['Cryogenic outer shells', 'Thermal cascade routing', 'Star-to-star relays']),
   gen('bekenstein', 'Bekenstein-bound engine', 'Packs the most information physics allows into a sphere of spacetime.', 5.6e12, 2.2e8, '#FFFFFF', 'singularity',
     ['Holographic encoding', 'Horizon-surface storage', 'Planck-scale registers']),
+  // Late tiers: computers that bend causality, the vacuum and the fate of the universe.
+  gen('ctc', 'Closed-timelike-curve core', 'Sends partial results back in time, so every answer arrives before its question.', 6.5e13, 1.2e9, '#B8F3FF', 'loop',
+    ['Novikov consistency checks', 'Deutsch fixed-point solver', 'Retrocausal branch pruning']),
+  gen('vacuum', 'False-vacuum lattice', 'Bits held in metastable bubbles of a higher-energy vacuum. Handle gently.', 7.6e14, 6.5e9, '#A0FFCF', 'bubbles',
+    ['Bubble-wall registers', 'Tunnelling-rate clocking', 'Domain-wall interconnects']),
+  gen('hogarth', 'Malament–Hogarth engine', 'A probe orbiting a spinning black hole runs forever, yet reports back in finite time.', 8.9e15, 3.5e10, '#FFB3E6', 'spiral',
+    ['Kerr-orbit stabilisers', 'Blueshift decoders', 'Supertask schedulers']),
+  gen('omega', 'Omega-point engine', 'The collapsing universe itself, computing ever faster as it falls toward a final instant.', 1.05e17, 1.9e11, '#FFE6A8', 'star',
+    ['Shear-energy harvesting', 'Final-state boundary conditions', 'Infinite-information limit']),
 ];
 for (const g of GENERATORS) g.heat = HEAT[g.id];
 
@@ -59,12 +69,21 @@ export const UPGRADES = [
   { id: 'ftq', name: 'Fault-tolerant everything', kind: 'global', mult: 2, cost: 1e13, desc: 'All output ×2' },
   { id: 'computronium', name: 'Computronium transmutation', kind: 'global', mult: 3, cost: 1e15, desc: 'All output ×3' },
   { id: 'rsi', name: 'Recursive self-improvement', kind: 'global', mult: 3, cost: 1e17, desc: 'All output ×3' },
+  { id: 'retro', name: 'Retrocausal caching', kind: 'syn', target: 'ctc', source: 'bekenstein', per: 0.02, cost: 3e15, desc: 'Closed-timelike-curve core +2% per Bekenstein-bound engine' },
+  { id: 'lace', name: 'Neural lace', kind: 'click', mult: 10, cost: 1e18, desc: 'Manual execution ×10' },
+  { id: 'holoec', name: 'Holographic error correction', kind: 'global', mult: 3, cost: 3e19, desc: 'All output ×3' },
+  { id: 'exocortex', name: 'Exocortex uplink', kind: 'clickpct', pct: 0.05, cost: 2e20, desc: 'Each execution adds another 5% of your FLOP/s' },
+  { id: 'swarmsync', name: 'Swarm-to-singularity sync', kind: 'syn', target: 'omega', source: 'dyson', per: 0.02, cost: 5e21, desc: 'Omega-point engine +2% per Dyson compute swarm' },
+  { id: 'chronon', name: 'Chronon pipelining', kind: 'global', mult: 4, cost: 1e23, desc: 'All output ×4' },
+  { id: 'ruliad', name: 'Ruliad navigation', kind: 'global', mult: 5, cost: 1e26, desc: 'All output ×5' },
   { id: 'tim', name: 'Liquid-metal thermal interface', kind: 'cool', mult: 1.5, cost: 3000, desc: 'All cooling ×1.5' },
   { id: 'dvfs', name: 'Dynamic voltage-frequency scaling', kind: 'heat', mult: 0.8, cost: 2e5, desc: 'All heat −20%' },
   { id: 'microfluidic', name: 'Microfluidic die cooling', kind: 'cool', mult: 2, cost: 5e7, desc: 'All cooling ×2' },
   { id: 'adiabatic', name: 'Adiabatic charge recovery', kind: 'heat', mult: 0.7, cost: 3e10, desc: 'All heat −30%' },
   { id: 'scinter', name: 'Superconducting interconnects', kind: 'heat', mult: 0.5, cost: 5e13, desc: 'All heat −50%' },
   { id: 'phonon', name: 'Phonon-engineered lattices', kind: 'cool', mult: 3, cost: 1e16, desc: 'All cooling ×3' },
+  { id: 'sublandauer', name: 'Sub-Landauer erasure', kind: 'heat', mult: 0.5, cost: 1e20, desc: 'All heat −50%' },
+  { id: 'darkcool', name: 'Dark-sector heat exchange', kind: 'cool', mult: 4, cost: 3e22, desc: 'All cooling ×4' },
 ];
 
 export const BASE_COOLING = 10;
@@ -77,6 +96,8 @@ export const COOLERS = [
   { id: 'dilution', name: 'Dilution refrigerator', blurb: 'Helium-3 mixing chambers that reach millikelvin.', base: 5e10, cool: 1.2e8 },
   { id: 'radiative', name: 'Deep-space radiator', blurb: 'Kilometre-wide panels glowing infrared into the 3 K sky.', base: 4e12, cool: 5.1e9 },
   { id: 'horizon', name: 'Event-horizon heat sink', blurb: 'Dumps waste heat across the horizon of a small black hole.', base: 3.5e14, cool: 2.3e11 },
+  { id: 'vacpump', name: 'Vacuum-energy heat pump', blurb: 'Pumps waste heat into the zero-point field, borrowing against the vacuum.', base: 3e16, cool: 1e13 },
+  { id: 'expansion', name: 'Cosmic-expansion sink', blurb: 'Lets the expansion of space itself carry the heat away, faster than light can follow.', base: 2.5e18, cool: 4.3e14 },
 ];
 
 export const CLOCK_MIN = 0.5, CLOCK_MAX = 2;
@@ -88,6 +109,8 @@ export const JOBS = [
   { id: 'llm', name: 'Language model training', blurb: 'Pre-train a trillion-parameter transformer on the whole web.', unlock: 1e9, size: 1e9, reward: 'click', amount: 1 },
   { id: 'crypto', name: 'Cryptanalysis', blurb: 'Factor RSA-4096 with a fault-tolerant Shor circuit.', unlock: 1e12, size: 1e12, reward: 'payout', amount: 3 },
   { id: 'cosmo', name: 'Cosmological simulation', blurb: 'Evolve a universe from the Big Bang, particle by particle.', unlock: 1e16, size: 2e16, reward: 'mask', amount: 1 },
+  { id: 'wbe', name: 'Whole-brain emulation', blurb: 'Simulate every synapse of a human brain, faster than real time.', unlock: 1e19, size: 1e19, reward: 'mult', amount: 0.5 },
+  { id: 'toe', name: 'Theory of everything', blurb: 'Search the space of all possible physics for the one you live in.', unlock: 1e23, size: 5e23, reward: 'mask', amount: 10 },
 ];
 
 // Photomask perks. Unspent masks each add 5% output, so every perk has a price.
@@ -103,6 +126,33 @@ export const PERKS = [
   { id: 'keepres', name: 'Process library', cost: 8, desc: 'Research survives node shrinks' },
 ];
 
+// Second prestige layer. Axioms come from compute in one paradigm. Each adds 50% output, for good.
+export const AXIOM_BASE = 1e24;
+export const AXIOM_BONUS = 0.5;
+export const AXIOM_POW = 6;
+export const THEOREMS = [
+  { id: 'church', name: 'Church–Turing thesis', cost: 1, desc: 'Each unspent photomask adds 15% output instead of 10%' },
+  { id: 'landauer', name: "Landauer's principle", cost: 1, desc: 'All heat −50%' },
+  { id: 'bootstrap', name: 'Bootstrapped toolchain', cost: 2, desc: 'Start every paradigm with fab and research automation, free' },
+  { id: 'amdahl', name: "Amdahl's law, repealed", cost: 2, desc: 'Run one more workload at once' },
+  { id: 'dennard', name: 'Dennard scaling, restored', cost: 3, desc: 'Overclock up to 3×' },
+  { id: 'moore', name: "Moore's second law", cost: 4, desc: 'Hardware prices rise 13% per unit instead of 15%' },
+  { id: 'godel', name: "Gödel's loophole", cost: 5, desc: 'Achievements add 2% output each instead of 1%' },
+  { id: 'halting', name: 'Halting oracle', cost: 6, desc: 'Unlocks auto-shrink: shrinks whenever it would at least double your photomasks' },
+  { id: 'bremermann', name: "Bremermann's limit, lifted", cost: 10, desc: 'Gain twice as many photomasks from node shrinks' },
+];
+
+// Stress tests restart the run under a constraint. Reaching the goal passes it, lifts the constraint and pays a permanent reward.
+export const TEST_NODE = 5;
+export const TESTS = [
+  { id: 'fanless', name: 'Fanless', goal: 1e12, desc: 'Cooling hardware cannot be bought.', reward: 'All cooling ×3' },
+  { id: 'frozen', name: 'Frozen process', goal: 1e12, desc: 'No research can be bought.', reward: 'Research costs 50% less' },
+  { id: 'wall', name: 'Thermal wall', goal: 1e14, desc: 'Heat ×10, and the clock is locked at 1×.', reward: 'All heat −40%' },
+  { id: 'mono', name: 'Monoculture', goal: 1e12, desc: 'Own at most four kinds of hardware.', reward: '+4% output for each kind of hardware you own' },
+  { id: 'airgap', name: 'Air gap', goal: 1e15, desc: 'No automation, no workloads, no cosmic rays.', reward: 'Workloads grow 3× per level instead of 4×' },
+  { id: 'leaky', name: 'Leaky DRAM', goal: 1e13, desc: 'Unspent FLOP leak away at 2% a second.', reward: 'Cosmic-ray strikes come twice as often' },
+];
+
 const SCALES = [['Kilo', 1e3], ['Mega', 1e6], ['Giga', 1e9], ['Tera', 1e12], ['Peta', 1e15], ['Exa', 1e18], ['Zetta', 1e21], ['Yotta', 1e24], ['Ronna', 1e27], ['Quetta', 1e30]];
 // Lowercase a name's first word unless it is an acronym, such as CMOS.
 export const lower = n => /^[A-Z][a-z]/.test(n) ? n[0].toLowerCase() + n.slice(1) : n;
@@ -111,7 +161,9 @@ const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
 export const ACHIEVEMENTS = [
   ...GENERATORS.map(g => ({ id: `first.${g.id}`, name: `${g.name} online`, desc: `Fabricate your first ${lower(g.name)}`, test: s => s.owned[g.id] >= 1 })),
   ...GENERATORS.map(g => ({ id: `hundred.${g.id}`, name: `${g.name} ×100`, desc: `Own 100 at once`, test: s => s.owned[g.id] >= 100 })),
-  ...SCALES.map(([n, v]) => ({ id: `all.${n}`, name: `${n}scale`, desc: `Compute 1 ${n.toLowerCase()}FLOP in total`, test: s => s.all >= v })),
+  ...SCALES.map(([n, v]) => ({ id: `all.${n}`, name: `${n}scale`, desc: `Compute 1 ${n.toLowerCase()}FLOP in total`, test: s => s.ever >= v })),
+  { id: 'all.1e36', name: 'Off the SI chart', desc: 'Compute 10³⁶ FLOP in total', test: s => s.ever >= 1e36 },
+  { id: 'all.1e45', name: 'Heat death, postponed', desc: 'Compute 10⁴⁵ FLOP in total', test: s => s.ever >= 1e45 },
   { id: 'clicks.100', name: 'Hand-assembled', desc: 'Execute 100 times by hand', test: s => s.clicks >= 100 },
   { id: 'clicks.1k', name: 'Carpal tunnel', desc: 'Execute 1,000 times by hand', test: s => s.clicks >= 1000 },
   { id: 'clicks.10k', name: 'Human co-processor', desc: 'Execute 10,000 times by hand', test: s => s.clicks >= 10000 },
@@ -131,6 +183,18 @@ export const ACHIEVEMENTS = [
   { id: 'cold.50', name: 'Cold storage', desc: 'Own 50 cooling units at once', test: s => sum(s.cooled) >= 50 },
   { id: 'hawking', name: 'Hawking radiation', desc: 'Build an event-horizon heat sink', test: s => s.cooled.horizon >= 1 },
   { id: 'perk.1', name: 'Mask aligner', desc: 'Spend photomasks on a perk', test: s => s.perks.length >= 1 },
+  { id: 'perk.all', name: 'Fully tooled', desc: 'Own every photomask perk at once', test: s => PERKS.every(p => s.perks.includes(p.id)) },
+  { id: 'masks.100', name: 'Reticle library', desc: 'Hold 100 photomasks', test: s => s.masks + s.bonusMasks >= 100 },
+  { id: 'masks.10k', name: 'Mask shop', desc: 'Hold 10,000 photomasks', test: s => s.masks + s.bonusMasks >= 1e4 },
+  { id: 'node.20', name: 'Picometre era', desc: 'Shrink past the 1 Å node', test: s => s.node >= 20 },
+  { id: 'cold.void', name: 'Into the void', desc: 'Build a cosmic-expansion sink', test: s => s.cooled.expansion >= 1 },
+  { id: 'overdrive', name: "Dennard's revenge", desc: 'Run at 3× clock without throttling, with real load', test: (s, d) => s.clock >= 3 && d.throttle >= 1 && d.heat >= 1e6 },
+  { id: 'job.toe', name: 'Final theory', desc: 'Finish the theory of everything', test: s => s.jobs.level.toe >= 1 },
+  { id: 'paradigm.1', name: 'Scientific revolution', desc: 'Shift paradigm', test: s => s.paradigms >= 1 },
+  { id: 'paradigm.5', name: 'Kuhn cycle', desc: 'Shift paradigm five times', test: s => s.paradigms >= 5 },
+  { id: 'theorems.all', name: 'Formal system', desc: 'Prove every theorem', test: s => THEOREMS.every(t => s.theorems.includes(t.id)) },
+  { id: 'test.1', name: 'Stress tested', desc: 'Pass a stress test', test: s => s.tests.length >= 1 },
+  { id: 'test.all', name: 'Flight certified', desc: 'Pass every stress test', test: s => TESTS.every(t => s.tests.includes(t.id)) },
 ];
 export const ACH_BONUS = 0.01;
 

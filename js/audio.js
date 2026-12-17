@@ -180,6 +180,13 @@ export class Sound {
     this.tone({ f: 660, type: 'square', d: 0.12, g: 0.035, at: 0.14 });
   }
 
+  paradigm() {
+    if (!this.ok('paradigm', 2)) return;
+    this.noise({ f: 200, f2: 9000, q: 0.7, a: 0.6, d: 0.4, g: 0.1, wet: 0.5 });
+    this.tone({ f: 40, f2: 30, type: 'sine', a: 0.02, d: 2.2, g: 0.3, at: 1 });
+    [0, 7, 12, 16, 19, 24].forEach((st, i) => this.tone({ f: 131 * 2 ** (st / 12), type: 'triangle', a: 0.03, d: 1.6, g: 0.06, at: 1 + i * 0.09, wet: 0.8 }));
+  }
+
   shrink() {
     if (!this.ok('shrink', 1)) return;
     this.tone({ f: 1400, f2: 45, type: 'sawtooth', a: 0.02, d: 1.3, g: 0.06, wet: 0.3 });
