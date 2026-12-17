@@ -6,8 +6,10 @@ import { fmt, fmtTime } from './format.js';
 
 const gridFor = node => Math.min(36 + node * 4, 72);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const hint = document.getElementById('hint');
-const wrap = document.getElementById('dieWrap');
+const mobile = matchMedia('(max-width: 820px), (pointer: coarse)').matches;
+const $ = id => document.getElementById(id);
+const hint = $('hint');
+const HAND_TAU = 2; // seconds the by-hand FLOP/s average remembers
 
 function load() {
   try {
@@ -19,23 +21,50 @@ function load() {
 let s = load();
 const save = () => { try { localStorage.setItem(G.SAVE_KEY, G.serialize(s)); } catch { /* storage full or blocked */ } };
 
-const die = new Die(document.getElementById('die'), {
+// Clicks feed an exponential moving average, so steady clicking shows up as FLOP/s.
+let hand = 0;
+let scene = null;
+
+const hooks = {
   onClick(x, y) {
     const v = G.click(s, Date.now());
+    hand += v / HAND_TAU;
     die.burst(x, y, '+' + fmt(v));
-    if (!reduced) { wrap.style.setProperty('--s', '0.985'); setTimeout(() => wrap.style.setProperty('--s', '1'), 70); }
+    scene?.shock(x, y);
     if (s.clicks >= 12) hint.hidden = true;
   },
-  onAnomaly() {
+  onAnomaly(x, y) {
     const r = G.collectAnomaly(s, Date.now());
+    scene?.shock(x, y, true);
+    scene?.flash('#F2C46B');
     ui.toast(r.title, r.text);
     ui.log(`Cosmic-ray strike collected: ${r.title.toLowerCase()}`);
   },
-});
+};
+
+// Prefer the WebGL scene; fall back to the flat canvas if WebGL is unavailable.
+let die;
+try {
+  die = new Die(document.createElement('canvas'), hooks, mobile ? 1024 : 1280);
+  die.layout(s.seed, gridFor(s.node));
+  const { Scene3D } = await import('./scene.js');
+  scene = new Scene3D($('gl'), $('stage'), die, { reduced, mobile });
+} catch (e) {
+  console.warn('WebGL unavailable, using the flat renderer', e);
+  scene = null;
+  $('gl').remove();
+  document.querySelector('.app').classList.add('flat');
+  const c = document.createElement('canvas');
+  c.id = 'die';
+  $('dieWrap').append(c);
+  die = new Die(c, hooks);
+  die.layout(s.seed, gridFor(s.node));
+}
 
 function restart(msg) {
   die.layout(s.seed, gridFor(s.node));
   die.update(s.owned);
+  scene?.onLayout();
   hint.hidden = s.clicks >= 12;
   save();
   ui.update(Date.now());
@@ -49,11 +78,14 @@ const ui = new UI(s, {
     if (!G.buyGen(s, id, n)) return;
     if (owned === 0) ui.log(`First ${g.name.toLowerCase()} fabricated`);
     die.update(s.owned);
+    scene?.flash(g.color);
+    ui.flash(id);
     ui.update(Date.now());
   },
   buyUp(id) {
     if (!G.buyUp(s, id)) return;
     ui.log(`Researched ${UPGRADES.find(u => u.id === id).name.toLowerCase()}`);
+    scene?.flash('#5EE0D6');
     ui.update(Date.now());
   },
   shrink() {
@@ -71,31 +103,30 @@ const ui = new UI(s, {
       return;
     }
     ui.setState(s);
-    document.getElementById('stats').close();
+    $('stats').close();
     restart('Save imported');
   },
   reset() {
     if (!confirm('Wipe your save and start again from relay logic? This cannot be undone.')) return;
     s = G.newState();
     ui.setState(s);
-    document.getElementById('stats').close();
+    $('stats').close();
     restart('Save wiped. Back to relays.');
   },
 });
 
 const off = G.offline(s, Date.now());
-die.layout(s.seed, gridFor(s.node));
 die.update(s.owned);
+hint.textContent = matchMedia('(pointer: coarse)').matches ? 'Tap the chip to execute instructions by hand.' : 'Click the chip to execute instructions by hand.';
 hint.hidden = s.clicks >= 12;
 ui.update(Date.now());
 ui.log(s.all > 0 ? `Fab online at ${nodeName(s.node)}` : 'Clean room ready. Execute by hand until you can afford a relay.');
 if (off.dt > 60 && off.v > 0) ui.toast('Welcome back', `Your fab computed ${fmt(off.v, 'FLOP')} in ${fmtTime(off.dt)}.`);
 
-die.c.addEventListener('keydown', e => {
-  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); die.keyPress(); }
-});
+$('execKey').addEventListener('click', () => die.keyPress());
 
-if (!reduced) {
+if (!scene && !reduced) {
+  const wrap = $('dieWrap');
   wrap.addEventListener('pointermove', e => {
     const r = wrap.getBoundingClientRect();
     const nx = (e.clientX - r.left) / r.width * 2 - 1, ny = (e.clientY - r.top) / r.height * 2 - 1;
@@ -110,22 +141,44 @@ if (!reduced) {
   });
 }
 
-let last = performance.now(), uiAcc = 0, titleAcc = 0;
-function loop(t) {
-  const dt = Math.max(0, Math.min((t - last) / 1000, 86400)), now = Date.now();
-  last = t;
-  G.tick(s, dt, now);
+// One clock for both the animation loop and the background worker, so time is never counted twice.
+let lastT = performance.now();
+function advance() {
+  const t = performance.now(), dt = Math.max(0, Math.min((t - lastT) / 1000, 86400));
+  lastT = t;
+  G.tick(s, dt, Date.now());
+  hand *= Math.exp(-dt / HAND_TAU);
+  if (hand < 1e-6) hand = 0;
+  return dt;
+}
+const setTitle = () => { document.title = `${fmt(s.bank, 'FLOP')} | Substrate`; };
+
+let uiAcc = 0, titleAcc = 0;
+function loop() {
+  const dt = advance(), now = Date.now(), anim = Math.min(dt, 0.05);
   if (s.nextAnomaly <= 0) {
-    if (!die.anomaly) { die.spawnAnomaly(); ui.log('Cosmic-ray strike on the die. Click it before it decays.'); }
+    if (!die.anomaly) { die.spawnAnomaly(); ui.log('Cosmic-ray strike on the chip. Click it before it decays.'); }
     s.nextAnomaly = G.anomalyInterval(s);
   }
-  die.frame(Math.min(dt, 0.05), G.totalRate(s, now));
+  const rate = G.totalRate(s, now) + hand;
+  die.frame(anim, rate);
+  scene?.render(anim, rate);
+  ui.readout(now, hand);
   if ((uiAcc += dt) > 0.1) { uiAcc = 0; ui.update(now); }
-  if ((titleAcc += dt) > 1) { titleAcc = 0; document.title = `${fmt(s.bank, 'FLOP')} | Substrate`; }
+  if ((titleAcc += dt) > 1) { titleAcc = 0; setTitle(); }
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 
+// Background tabs pause requestAnimationFrame, so a worker keeps the tab title counting every 5 seconds.
+try {
+  new Worker(new URL('./clock.js', import.meta.url)).onmessage = () => {
+    if (!document.hidden) return;
+    advance();
+    setTitle();
+  };
+} catch { /* workers unavailable: the title catches up when the tab is shown */ }
+
 setInterval(save, 10000);
-addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+addEventListener('visibilitychange', () => { if (document.hidden) { setTitle(); save(); } });
 addEventListener('pagehide', save);

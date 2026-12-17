@@ -24,11 +24,14 @@ export class UI {
           <span class="gen-meta"><span class="gen-cost"></span><span class="gen-prod"></span></span>
         </span>
         <span class="gen-owned">0</span>
+        <span class="gen-bar" aria-hidden="true"><span></span></span>
       </button></li>`).join('') + '<li class="mystery" id="mystery"></li>';
     this.rows = [...document.querySelectorAll('.gen')].map((el, i) => ({
       el, li: el.parentElement, g: GENERATORS[i],
       cost: el.querySelector('.gen-cost'), prod: el.querySelector('.gen-prod'), owned: el.querySelector('.gen-owned'),
+      bar: el.querySelector('.gen-bar span'),
     }));
+    this.rowById = Object.fromEntries(this.rows.map(r => [r.g.id, r]));
   }
 
   bind() {
@@ -40,6 +43,12 @@ export class UI {
       for (const x of $('buyAmt').children) x.setAttribute('aria-pressed', x === b);
       this.update(Date.now());
     });
+    $('tabs').addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      document.querySelector('.app').dataset.tab = b.dataset.tab;
+      for (const x of $('tabs').children) x.setAttribute('aria-pressed', x === b);
+    });
     $('ups').addEventListener('click', e => { const b = e.target.closest('.up'); if (b) this.h.buyUp(b.dataset.id); });
     $('shrinkBtn').addEventListener('click', () => this.h.shrink());
     $('statsBtn').addEventListener('click', () => { this.fillStats(); $('stats').showModal(); });
@@ -48,10 +57,26 @@ export class UI {
     $('resetBtn').addEventListener('click', () => this.h.reset());
   }
 
+  flash(id) {
+    const el = this.rowById[id]?.el;
+    if (!el) return;
+    el.classList.remove('bought'); void el.offsetWidth; el.classList.add('bought');
+  }
+
+  // Called every frame: the headline numbers stay smooth.
+  readout(now, hand) {
+    const s = this.s, b = fmt(s.bank, 'FLOP'), cut = b.lastIndexOf(' ');
+    const num = b.slice(0, cut), unit = b.slice(cut + 1);
+    if (num !== this.lastNum) { this.lastNum = num; $('bankNum').textContent = num; }
+    if (unit !== this.lastUnit) { this.lastUnit = unit; $('bankUnit').textContent = unit; }
+    const passive = G.totalRate(s, now), total = passive + hand;
+    const rate = fmt(total, 'FLOP/s'), handTxt = hand > Math.max(0.05, total * 0.005) ? `${fmt(hand, 'FLOP/s')} by hand` : '';
+    if (rate !== this.lastRate) { this.lastRate = rate; $('rate').textContent = rate; }
+    if (handTxt !== this.lastHand) { this.lastHand = handTxt; $('handRate').textContent = handTxt; }
+  }
+
   update(now) {
-    const s = this.s, rate = G.totalRate(s, now), gm = G.globalMult(s, now);
-    $('bank').textContent = fmt(s.bank, 'FLOP');
-    $('rate').textContent = `${fmt(rate, 'FLOP/s')}`;
+    const s = this.s, gm = G.globalMult(s, now);
     $('node').textContent = `Process node ${nodeName(s.node)}`;
 
     let mystery = null;
@@ -63,6 +88,7 @@ export class UI {
       const n = this.amt === 'max' ? Math.max(1, G.maxAffordable(g.base, owned, s.bank)) : this.amt;
       const cost = G.costOf(g.base, owned, n), each = g.rate * G.genMult(s, g) * gm;
       r.el.classList.toggle('cant', cost > s.bank);
+      r.bar.style.transform = `scaleX(${Math.min(1, s.bank / cost)})`;
       r.cost.textContent = `×${n} for ${fmt(cost, 'FLOP')}`;
       r.prod.textContent = owned ? fmt(each * owned, 'FLOP/s') : `+${fmt(each, 'FLOP/s')} each`;
       r.owned.textContent = owned.toLocaleString();
@@ -79,7 +105,9 @@ export class UI {
         : '<li class="empty">New research appears as your fab grows.</li>';
       this.upEls = [...$('ups').querySelectorAll('.up')].map(el => [el, UP[el.dataset.id]]);
     }
-    for (const [el, u] of this.upEls) el.classList.toggle('can', s.bank >= u.cost);
+    let ready = 0;
+    for (const [el, u] of this.upEls) { const can = s.bank >= u.cost; el.classList.toggle('can', can); ready += can; }
+    $('resBadge').textContent = ready || '';
     $('researched').textContent = s.ups.length ? `${s.ups.length} of ${UPGRADES.length} researched` : '';
 
     const p = G.pendingMasks(s);

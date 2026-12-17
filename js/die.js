@@ -45,7 +45,8 @@ function glyph(x, p, cx, cy, r, k) {
 }
 
 export class Die {
-  constructor(canvas, { onClick, onAnomaly }) {
+  // fixed > 0: render at a fixed size into an offscreen canvas (used as a WebGL texture).
+  constructor(canvas, { onClick, onAnomaly }, fixed = 0) {
     Object.assign(this, { c: canvas, ctx: canvas.getContext('2d'), onClick, onAnomaly });
     this.stat = document.createElement('canvas');
     this.glow = document.createElement('canvas');
@@ -53,6 +54,7 @@ export class Die {
     this.pulses = []; this.fx = []; this.anomaly = null; this.t = 0; this.sheen = 0; this.sheenNow = 0;
     this.lit = new Array(TIERS).fill(0); this.palette = [];
     this.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (fixed) { this.opaque = true; this.setSize(fixed, 1); return; }
     new ResizeObserver(() => this.resize()).observe(canvas);
     canvas.addEventListener('pointerdown', e => this.pointer(e));
   }
@@ -109,8 +111,10 @@ export class Die {
 
   resize() {
     const dpr = Math.min(devicePixelRatio || 1, 2), w = this.c.clientWidth;
-    if (!w) return;
-    const S = Math.round(w * dpr);
+    if (w) this.setSize(Math.round(w * dpr), dpr);
+  }
+
+  setSize(S, dpr) {
     if (S === this.S) return;
     this.S = S; this.dpr = dpr;
     for (const cv of [this.c, this.stat, this.glow]) cv.width = cv.height = S;
@@ -124,6 +128,7 @@ export class Die {
     Object.assign(this, { o, cs, D });
     const x = this.stat.getContext('2d');
     x.clearRect(0, 0, S, S);
+    if (this.opaque) { x.fillStyle = '#0A0E2B'; x.fillRect(0, 0, S, S); }
 
     const sub = x.createLinearGradient(o, o, o + D, o + D);
     sub.addColorStop(0, '#1B2253'); sub.addColorStop(1, '#0E1332');
@@ -138,6 +143,7 @@ export class Die {
     x.fillStyle = rgba(COPPER, 0.6);
     const padAt = [];
     for (let i = 3; i < n / 2; i += 2) padAt.push(i, n - 1 - i);
+    this.pads = padAt;
     for (const i of padAt) {
       const p = o + i * cs, q = o + (i + 0.5) * cs;
       for (const [px, py, w, h, lx1, ly1, lx2, ly2] of [
@@ -207,7 +213,12 @@ export class Die {
   pointer(e) {
     if (!this.S) return;
     const k = this.S / this.c.clientWidth;
-    const cx = (e.offsetX * k - this.o) / this.cs, cy = (e.offsetY * k - this.o) / this.cs;
+    this.hitCell((e.offsetX * k - this.o) / this.cs, (e.offsetY * k - this.o) / this.cs);
+  }
+
+  hitUV(u, v) { this.hitCell((u * this.S - this.o) / this.cs, ((1 - v) * this.S - this.o) / this.cs); }
+
+  hitCell(cx, cy) {
     if (this.anomaly && Math.hypot(cx - this.anomaly.x, cy - this.anomaly.y) < 2.6) return this.collect();
     if (cx < -1 || cy < -1 || cx > this.n + 1 || cy > this.n + 1) return;
     this.onClick(cx, cy);
@@ -223,7 +234,7 @@ export class Die {
     const { x, y } = this.anomaly;
     this.anomaly = null;
     for (let i = 0; i < 3; i++) this.fx.push({ k: 'ripple', x, y, t: -i * 0.12, big: true });
-    this.onAnomaly();
+    this.onAnomaly(x, y);
   }
 
   frame(dt, rate) {
@@ -243,7 +254,17 @@ export class Die {
     x.globalAlpha = 0.9; x.lineWidth = Math.max(1.5, cs * 0.22); x.strokeRect(fo, fo, fw, fw);
     x.globalAlpha = 1;
 
-    // Sheen that follows the pointer tilt.
+    // Sheen that follows the pointer tilt (the 3D scene lights the die itself).
+    if (!this.opaque) this.drawSheen(x, dt);
+
+    this.drawPulses(x, dt, rate);
+    this.drawFx(x, dt);
+    this.drawAnomaly(x, dt);
+    x.globalCompositeOperation = 'source-over';
+  }
+
+  drawSheen(x, dt) {
+    const { o, D } = this;
     this.sheenNow += (this.sheen - this.sheenNow) * Math.min(1, dt * 4);
     const sx = o + D * (0.5 + this.sheenNow * 0.55);
     const sg = x.createLinearGradient(sx - D * 0.5, o, sx + D * 0.5, o + D);
@@ -252,11 +273,6 @@ export class Die {
     sg.addColorStop(0.53, 'rgba(94,224,214,0.08)');
     sg.addColorStop(0.60, 'rgba(94,224,214,0)');
     x.fillStyle = sg; x.fillRect(o, o, D, D);
-
-    this.drawPulses(x, dt, rate);
-    this.drawFx(x, dt);
-    this.drawAnomaly(x, dt);
-    x.globalCompositeOperation = 'source-over';
   }
 
   drawPulses(x, dt, rate) {
