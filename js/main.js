@@ -2,7 +2,8 @@ import { Die } from './die.js';
 import { UI } from './ui.js';
 import { Sound } from './audio.js';
 import * as G from './game.js';
-import { GENERATORS, UPGRADES, COOLERS, PERKS, THEOREMS, TESTS, OVERDRIVE, RANK_BONUS, rankTitle, nodeName, lower } from './data.js';
+import { GENERATORS, UPGRADES, COOLERS, PERKS, THEOREMS, TESTS, EXPLOITS, LAWS, RELICS, RARITY, RANK_BONUS, rankTitle, nodeName, lower } from './data.js';
+import { relicFx } from './ui.js';
 import { fmt, fmtTime } from './format.js';
 
 const gridFor = node => Math.min(36 + node * 4, 72);
@@ -58,7 +59,14 @@ const hooks = {
     ui.combo(combo, crit);
     if (s.clicks >= 12) hint.hidden = true;
   },
-  onAnomaly(x, y) {
+  onAnomaly(x, y, flare) {
+    if (flare) {
+      const f = G.collectFlare(s, Date.now());
+      scene?.shock(x, y, true);
+      sfx.rayCollect();
+      if (scene) floatText(scene.project(x, y), `+${fmt(f.v)}`, 'hot');
+      return;
+    }
     const r = G.collectAnomaly(s, Date.now());
     scene?.shock(x, y, true);
     if (r.nova) {
@@ -100,6 +108,7 @@ function restart(msg) {
   hint.hidden = s.clicks >= 12;
   wasHot = false;
   lastRank = s.rank;
+  lastFlares = s.flares;
   save();
   ui.update(Date.now());
   ui.log(msg);
@@ -146,6 +155,40 @@ const ui = new UI(s, {
     ui.log(`Perk installed: ${lower(p.name)}`);
     scene?.flash('#9B7BFF');
     ui.update(Date.now());
+  },
+  buyExploit(id) {
+    const x = EXPLOITS.find(e => e.id === id);
+    if (!G.buyExploit(s, id)) { if (!s.exploits.includes(id)) sfx.denied(); return; }
+    sfx.perk();
+    ui.log(`Exploit installed: ${x.name.toLowerCase()}`);
+    scene?.flash('#7AF0FF');
+    ui.update(Date.now());
+  },
+  buyLaw(id) {
+    const l = LAWS.find(e => e.id === id);
+    if (!G.buyLaw(s, id)) { sfx.denied(); return; }
+    sfx.perk();
+    ui.log(`${l.name} tuned to level ${G.lawLv(s, id)}`);
+    scene?.flash('#FFE6A8');
+    ui.update(Date.now());
+  },
+  escape() {
+    const p = G.keysFor(s);
+    if (p < 1 || s.test || !confirm(`Escape the simulation? Axioms, theorems, photomasks, perks and process nodes all reset, and you gain ${p.toLocaleString()} root key${p > 1 ? 's' : ''}.`)) return;
+    G.escape(s);
+    sfx.escape();
+    scene?.flash('#7AF0FF');
+    ui.splash('Escaped', `${s.keys.toLocaleString()} root key${s.keys > 1 ? 's' : ''} · output ×${fmt(G.rootMult(s))}`, 'escape');
+    restart(`Escaped to the host machine with ${s.keys.toLocaleString()} root keys`);
+  },
+  recompile() {
+    const p = G.constantsFor(s);
+    if (p < 1 || s.test || !confirm(`Recompile reality? Root keys and exploits reset along with everything below them, and you gain ${p.toLocaleString()} constant${p > 1 ? 's' : ''}.`)) return;
+    G.recompile(s);
+    sfx.escape();
+    scene?.flash('#FFFFFF');
+    ui.splash('Reality recompiled', `${s.constants.toLocaleString()} constant${s.constants > 1 ? 's' : ''} · output ×${fmt(G.constMult(s))}`, 'escape');
+    restart(`Reality recompiled with ${s.constants.toLocaleString()} constants`);
   },
   buyTheorem(id) {
     const t = THEOREMS.find(x => x.id === id);
@@ -239,7 +282,7 @@ if (s.migrated) {
 }
 if (off.dt > 60 && off.v > 0) {
   const jobs = off.done.length ? ` and finished ${off.done.length} workload${off.done.length > 1 ? 's' : ''}` : '';
-  ui.toast('Welcome back', `Your fab computed ${fmt(off.v, 'FLOP')} in ${fmtTime(off.dt)}${jobs}.`);
+  ui.toast('Welcome back', `Your fab computed ${fmt(off.v, 'FLOP')} in ${fmtTime(off.dt)}${jobs}.${off.focus > 0.05 ? ` Focus drained from ×${(1 + G.focusCap(s) * off.focus).toFixed(2)}.` : ''}`);
 }
 
 $('execKey').addEventListener('click', () => die.keyPress());
@@ -265,7 +308,7 @@ let lastT = performance.now();
 function advance() {
   const t = performance.now(), dt = Math.max(0, Math.min((t - lastT) / 1000, 86400));
   lastT = t;
-  const done = G.tick(s, dt, Date.now());
+  const done = G.tick(s, dt, Date.now(), document.hasFocus());
   if (done.length) finished(done);
   hand *= Math.exp(-dt / HAND_TAU);
   if (hand < 1e-6) hand = 0;
@@ -300,7 +343,11 @@ function slowTick(now) {
   }
   engage(now);
   const bought = G.autoStep(s);
-  if (bought[0]?.[0] === 'shrink') {
+  if (bought[0]?.[0] === 'paradigm') {
+    sfx.paradigm();
+    scene?.flash('#FFFFFF');
+    restart(`Auto-paradigm. ${s.axioms.toLocaleString()} axioms.`);
+  } else if (bought[0]?.[0] === 'shrink') {
     sfx.shrink();
     scene?.flash('#9B7BFF');
     restart(`Auto-shrink to ${nodeName(s.node)} with ${G.totalMasks(s)} photomasks`);
@@ -317,6 +364,21 @@ function slowTick(now) {
   die.load = th.load;
   if (scene) scene.heat = th.load;
   sfx.hum(G.totalRate(s, now), th.load);
+}
+
+// Relic drops queue up in the state from anywhere in the game; show each one here.
+function relics() {
+  while (s.drops.length) {
+    const d = s.drops.shift(), r = RELICS.find(x => x.id === d.id);
+    if (!r) continue;
+    const rar = RARITY[r.rarity], fx = relicFx(r, d.lvl);
+    if (r.rarity >= 3 || (d.fresh && r.rarity >= 2)) {
+      ui.splash(r.name, `${rar.name} relic${d.fresh ? '' : `, level ${d.lvl}`} · ${fx}`, 'relic', rar.color);
+      scene?.flash(rar.color);
+    } else ui.toast(`${d.fresh ? 'New relic' : 'Relic'}: ${r.name}`, `${rar.name}${d.fresh ? '' : `, now level ${d.lvl}`}. ${fx}.`, `relic r${r.rarity}`);
+    sfx.relic(r.rarity);
+    ui.log(`${rar.name} relic: ${r.name}${d.fresh ? '' : ` (level ${d.lvl})`}`);
+  }
 }
 
 // Directives, discoveries, milestones and rank-ups.
@@ -354,7 +416,7 @@ function engage(now) {
 function overdrive(now) {
   const on = G.overdriveLeft(s, now) > 0;
   if (on && !wasOD) {
-    ui.splash('Overdrive', `All output and execution ×${OVERDRIVE.mult} for ${OVERDRIVE.secs}s`, 'od');
+    ui.splash('Overdrive', `All output and execution ×${G.odMult(s)} for ${Math.round(G.odSecs(s))}s`, 'od');
     sfx.overdrive();
     scene?.flash('#FFB86B');
     ui.update(now);
@@ -363,7 +425,26 @@ function overdrive(now) {
   wasOD = on;
 }
 
-const setTitle = () => { document.title = `${fmt(s.bank, 'FLOP')} | Substrate`; };
+// Away from the tab, the title says what you are losing.
+const setTitle = () => {
+  document.title = document.hidden && s.focus > 0.05 ? `Focus draining ×${G.focusMult(s).toFixed(2)} | ${fmt(s.bank, 'FLOP')}` : `${fmt(s.bank, 'FLOP')} | Substrate`;
+};
+
+// Solar flares rain short-lived fragments on the die, one after another.
+let lastFlares = s.flares, nextFrag = 0;
+function flare(now) {
+  if (s.flares > lastFlares && G.flareLeft(s, now) > 0) {
+    ui.splash('Solar flare', 'Catch the fragments before they fade', 'flare', '#FF7850');
+    sfx.flare();
+    scene?.flash('#FF7850');
+    ui.log('Solar flare. Fragments are raining on the die.');
+  }
+  lastFlares = s.flares;
+  if (G.flareLeft(s, now) > 0.5 && !die.anomaly && now >= nextFrag) {
+    die.spawnAnomaly(3.2, true);
+    nextFrag = now + 900;
+  }
+}
 
 let uiAcc = 0, titleAcc = 0, slowAcc = 0;
 function loop() {
@@ -372,6 +453,8 @@ function loop() {
     if (!die.anomaly) { die.spawnAnomaly(); sfx.raySpawn(); ui.log('Cosmic-ray strike on the chip. Click it before it decays.'); }
     s.nextAnomaly = G.anomalyInterval(s);
   }
+  flare(now);
+  if (s.drops.length) relics();
   overdrive(now);
   const rate = G.totalRate(s, now) + hand;
   die.frame(anim, rate);

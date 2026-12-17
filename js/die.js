@@ -53,6 +53,19 @@ function glyph(x, p, cx, cy, r, k) {
     case 'star':
       for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, d = i % 2 ? r * 0.38 : r * 0.95; x.lineTo(cx + Math.cos(a) * d, cy + Math.sin(a) * d); }
       x.closePath(); x.fill(); return;
+    case 'tree': // branching multiway paths
+      x.moveTo(cx, cy + r); x.lineTo(cx, cy);
+      x.lineTo(cx - r * 0.7, cy - r * 0.7); x.moveTo(cx, cy); x.lineTo(cx + r * 0.7, cy - r * 0.7);
+      x.moveTo(cx - r * 0.35, cy - r * 0.35); x.lineTo(cx - r * 0.1, cy - r * 0.95); x.moveTo(cx + r * 0.35, cy - r * 0.35); x.lineTo(cx + r * 0.1, cy - r * 0.95); break;
+    case 'brain':
+      x.arc(cx - r * 0.3, cy, r * 0.55, Math.PI * 0.5, Math.PI * 1.5); x.arc(cx + r * 0.3, cy, r * 0.55, -Math.PI * 0.5, Math.PI * 0.5);
+      x.closePath(); x.moveTo(cx, cy - r * 0.55); x.lineTo(cx, cy + r * 0.55); break;
+    case 'nest': // a box inside a rotated box inside a box
+      x.strokeRect(cx - r * 0.95, cy - r * 0.95, r * 1.9, r * 1.9);
+      x.moveTo(cx, cy - r * 0.8); x.lineTo(cx + r * 0.8, cy); x.lineTo(cx, cy + r * 0.8); x.lineTo(cx - r * 0.8, cy); x.closePath();
+      x.stroke(); x.fillRect(cx - r * 0.22, cy - r * 0.22, r * 0.44, r * 0.44); return;
+    case 'zero':
+      x.ellipse(cx, cy, r * 0.6, r * 0.9, 0, 0, 7); x.moveTo(cx + r * 0.55, cy - r * 0.8); x.lineTo(cx - r * 0.55, cy + r * 0.8); break;
     default: x.arc(cx, cy, r * 0.5, 0, 7); x.fill(); x.beginPath(); x.arc(cx, cy, r * 0.95, 0, 7);
   }
   x.stroke();
@@ -219,9 +232,10 @@ export class Die {
     this.version++;
   }
 
-  spawnAnomaly() {
+  // Solar-flare fragments are short-lived: life 3.5 seconds instead of 13.
+  spawnAnomaly(life = 13, flare = false) {
     const n = this.n;
-    this.anomaly = { x: 4 + Math.random() * (n - 8), y: 4 + Math.random() * (n - 8), t: 0, life: 13 };
+    this.anomaly = { x: 4 + Math.random() * (n - 8), y: 4 + Math.random() * (n - 8), t: 0, life, flare };
   }
 
   burst(cx, cy, text) {
@@ -251,10 +265,10 @@ export class Die {
   }
 
   collect() {
-    const { x, y } = this.anomaly;
+    const { x, y, flare } = this.anomaly;
     this.anomaly = null;
     for (let i = 0; i < 3; i++) this.fx.push({ k: 'ripple', x, y, t: -i * 0.12, big: true });
-    this.onAnomaly(x, y);
+    this.onAnomaly(x, y, flare);
   }
 
   frame(dt, rate) {
@@ -381,11 +395,11 @@ export class Die {
     an.t += dt;
     if (an.t > an.life) { this.anomaly = null; return; }
     const { o, cs } = this, px = o + an.x * cs, py = o + an.y * cs;
-    const fade = Math.min(1, an.t / 0.6, (an.life - an.t) / 1.5);
+    const fade = Math.min(1, an.t / (an.flare ? 0.2 : 0.6), (an.life - an.t) / (an.flare ? 0.8 : 1.5));
     const r = cs * (1.7 + 0.35 * Math.sin(an.t * 6));
     const halo = x.createRadialGradient(px, py, 0, px, py, r * 2.6);
     halo.addColorStop(0, `rgba(255,250,230,${0.9 * fade})`);
-    halo.addColorStop(0.25, `rgba(242,196,107,${0.45 * fade})`);
+    halo.addColorStop(0.25, an.flare ? `rgba(255,120,80,${0.55 * fade})` : `rgba(242,196,107,${0.45 * fade})`);
     halo.addColorStop(1, 'rgba(255,126,182,0)');
     x.fillStyle = halo; x.beginPath(); x.arc(px, py, r * 2.6, 0, 7); x.fill();
     x.save();

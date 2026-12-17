@@ -238,6 +238,31 @@ export class Sound {
     [0, 7, 12, 16, 19, 24].forEach((st, i) => this.tone({ f: 131 * 2 ** (st / 12), type: 'triangle', a: 0.03, d: 1.6, g: 0.06, at: 1 + i * 0.09, wet: 0.8 }));
   }
 
+  // Rarer relics ring longer and higher.
+  relic(rarity = 0) {
+    if (!this.ok('relic', 0.25)) return;
+    const steps = [[0, 7], [0, 4, 7, 12], [0, 4, 7, 11, 14], [0, 4, 7, 12, 16, 19, 24], [0, 3, 7, 10, 14, 17, 21, 24, 28]][rarity];
+    steps.forEach((st, i) => this.tone({ f: 523 * 2 ** (st / 12), type: rarity >= 3 ? 'triangle' : 'sine', a: 0.005, d: 0.5 + rarity * 0.3, g: 0.05, at: i * 0.055, wet: 0.6 }));
+    if (rarity >= 3) {
+      this.noise({ f: 3000, f2: 12000, q: 2, a: 0.05, d: 1.2, g: 0.05, wet: 0.6 });
+      this.tone({ f: 65, f2: 98, type: 'sine', a: 0.02, d: 1.4, g: 0.2 });
+    }
+  }
+
+  flare() {
+    if (!this.ok('flare', 2)) return;
+    this.noise({ f: 400, f2: 5000, q: 0.8, a: 0.3, d: 0.8, g: 0.1, wet: 0.4 });
+    for (let i = 0; i < 10; i++) this.tone({ f: note(10 + Math.floor(Math.random() * 10)), type: 'triangle', d: 0.25, g: 0.04, at: 0.1 + i * 0.05, wet: 0.6 });
+  }
+
+  escape() {
+    if (!this.ok('escape', 2)) return;
+    this.tone({ f: 60, f2: 2400, type: 'sawtooth', a: 0.8, d: 0.3, g: 0.05, wet: 0.4 });
+    this.noise({ f: 100, f2: 12000, q: 0.6, a: 0.9, d: 0.6, g: 0.1, wet: 0.6 });
+    this.tone({ f: 32, f2: 24, type: 'sine', a: 0.01, d: 2.5, g: 0.35, at: 1.1 });
+    [0, 5, 7, 12, 17, 19, 24, 29].forEach((st, i) => this.tone({ f: 147 * 2 ** (st / 12), type: 'triangle', a: 0.03, d: 1.8, g: 0.055, at: 1.1 + i * 0.08, wet: 0.85 }));
+  }
+
   shrink() {
     if (!this.ok('shrink', 1)) return;
     this.tone({ f: 1400, f2: 45, type: 'sawtooth', a: 0.02, d: 1.3, g: 0.06, wet: 0.3 });

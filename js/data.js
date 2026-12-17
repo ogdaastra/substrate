@@ -4,7 +4,8 @@ export const MASK_POW = 4; // photomasks grow with the fourth root of total comp
 export const MASK_BONUS = 0.1;
 
 const gen = (id, name, blurb, base, rate, color, pattern, ups) => ({ id, name, blurb, base, rate, color, pattern, ups });
-const HEAT = {relay: 0.89, cmos: 5.2, core: 28, photonic: 150, neuro: 830, annealer: 4200, topo: 20000, femto: 96000, reversible: 1.3e5, dyson: 2e6, matrioshka: 8.7e6, bekenstein: 3.7e7, ctc: 1.6e8, vacuum: 6.6e8, hogarth: 2.8e9, omega: 1.2e10}; // watts per unit
+const HEAT = {relay: 0.89, cmos: 5.2, core: 28, photonic: 150, neuro: 830, annealer: 4200, topo: 20000, femto: 96000, reversible: 1.3e5, dyson: 2e6, matrioshka: 8.7e6, bekenstein: 3.7e7, ctc: 1.6e8, vacuum: 6.6e8, hogarth: 2.8e9, omega: 1.2e10,
+  ruliad: 5e10, boltzmann: 2.1e11, hypervisor: 9e11, zero: 3.8e12}; // watts per unit
 
 export const GENERATORS = [
   gen('relay', 'Relay logic gate', 'Clacking electromechanical switches. Slow, loud, honest.', 12, 0.24, '#E8A25C', 'dots',
@@ -40,6 +41,15 @@ export const GENERATORS = [
     ['Kerr-orbit stabilisers', 'Blueshift decoders', 'Supertask schedulers']),
   gen('omega', 'Omega-point engine', 'The collapsing universe itself, computing ever faster as it falls toward a final instant.', 1.05e17, 1.9e11, '#FFE6A8', 'star',
     ['Shear-energy harvesting', 'Final-state boundary conditions', 'Infinite-information limit']),
+  // Beyond the universe: the machinery that computes the universe.
+  gen('ruliad', 'Ruliad crawler', 'Walks the entangled limit of every possible computation, harvesting the branches that halt.', 1.25e18, 1e12, '#C6FF7A', 'tree',
+    ['Multiway pruning', 'Branchial-space caching', 'Rulial-frame shifting']),
+  gen('boltzmann', 'Boltzmann-brain farm', 'Waits for thermal fluctuations to assemble fully formed minds, then puts them to work.', 1.5e19, 5.4e12, '#FF8F6B', 'brain',
+    ['Fluctuation amplifiers', 'Observer-selection filters', 'Recurrence-time shortcuts']),
+  gen('hypervisor', 'Simulation hypervisor', 'A virtual machine one level above the universe. Physics is just its guest kernel.', 1.8e20, 2.9e13, '#7AF0FF', 'nest',
+    ['Paravirtualised physics', 'Shadow page tables of spacetime', 'Live migration of realities']),
+  gen('zero', 'Substrate zero', 'The first computer, the one everything else is running on. Now it runs for you.', 2.2e21, 1.6e14, '#FFFFFF', 'zero',
+    ['Bootloader archaeology', 'Microcode of the absolute', 'Self-hosting reality']),
 ];
 for (const g of GENERATORS) g.heat = HEAT[g.id];
 
@@ -75,7 +85,20 @@ export const UPGRADES = [
   { id: 'exocortex', name: 'Exocortex uplink', kind: 'clickpct', pct: 0.05, cost: 2e20, desc: 'Each execution adds another 5% of your FLOP/s' },
   { id: 'swarmsync', name: 'Swarm-to-singularity sync', kind: 'syn', target: 'omega', source: 'dyson', per: 0.02, cost: 5e21, desc: 'Omega-point engine +2% per Dyson compute swarm' },
   { id: 'chronon', name: 'Chronon pipelining', kind: 'global', mult: 4, cost: 1e23, desc: 'All output ×4' },
-  { id: 'ruliad', name: 'Ruliad navigation', kind: 'global', mult: 5, cost: 1e26, desc: 'All output ×5' },
+  { id: 'ruliadnav', name: 'Ruliad navigation', kind: 'global', mult: 5, cost: 1e26, desc: 'All output ×5' },
+  { id: 'branchsyn', name: 'Branch harvesting', kind: 'syn', target: 'ruliad', source: 'ctc', per: 0.03, cost: 4e24, desc: 'Ruliad crawler +3% per closed-timelike-curve core' },
+  { id: 'observer', name: 'Observer selection', kind: 'syn', target: 'boltzmann', source: 'neuro', per: 0.01, cost: 2e26, desc: 'Boltzmann-brain farm +1% per neuromorphic mesh' },
+  { id: 'nested', name: 'Nested virtualisation', kind: 'global', mult: 5, cost: 1e28, desc: 'All output ×5' },
+  { id: 'guestsyn', name: 'Guest-kernel hooks', kind: 'syn', target: 'hypervisor', source: 'vacuum', per: 0.03, cost: 5e28, desc: 'Simulation hypervisor +3% per false-vacuum lattice' },
+  { id: 'omniclick', name: 'Omniscient input', kind: 'click', mult: 25, cost: 1e29, desc: 'Manual execution ×25' },
+  { id: 'trap', name: 'Hypercall trapping', kind: 'global', mult: 6, cost: 1e31, desc: 'All output ×6' },
+  { id: 'zerosyn', name: 'Bootstrap paradox', kind: 'syn', target: 'zero', source: 'relay', per: 0.02, cost: 3e31, desc: 'Substrate zero +2% per relay gate' },
+  { id: 'kolmo', name: 'Kolmogorov compression', kind: 'global', mult: 8, cost: 1e34, desc: 'All output ×8' },
+  { id: 'omnipct', name: 'Universal prior', kind: 'clickpct', pct: 0.1, cost: 1e35, desc: 'Each execution adds another 10% of your FLOP/s' },
+  { id: 'omega2', name: 'Omega-level recursion', kind: 'global', mult: 10, cost: 1e38, desc: 'All output ×10' },
+  { id: 'absolute', name: 'The absolute infinite', kind: 'global', mult: 12, cost: 1e42, desc: 'All output ×12' },
+  { id: 'nullheat', name: 'Reversible spacetime', kind: 'heat', mult: 0.4, cost: 1e27, desc: 'All heat −60%' },
+  { id: 'gc', name: 'Garbage-collected entropy', kind: 'cool', mult: 5, cost: 1e30, desc: 'All cooling ×5' },
   { id: 'tim', name: 'Liquid-metal thermal interface', kind: 'cool', mult: 1.5, cost: 3000, desc: 'All cooling ×1.5' },
   { id: 'dvfs', name: 'Dynamic voltage-frequency scaling', kind: 'heat', mult: 0.8, cost: 2e5, desc: 'All heat −20%' },
   { id: 'microfluidic', name: 'Microfluidic die cooling', kind: 'cool', mult: 2, cost: 5e7, desc: 'All cooling ×2' },
@@ -98,6 +121,8 @@ export const COOLERS = [
   { id: 'horizon', name: 'Event-horizon heat sink', blurb: 'Dumps waste heat across the horizon of a small black hole.', base: 3.5e14, cool: 2.3e11 },
   { id: 'vacpump', name: 'Vacuum-energy heat pump', blurb: 'Pumps waste heat into the zero-point field, borrowing against the vacuum.', base: 3e16, cool: 1e13 },
   { id: 'expansion', name: 'Cosmic-expansion sink', blurb: 'Lets the expansion of space itself carry the heat away, faster than light can follow.', base: 2.5e18, cool: 4.3e14 },
+  { id: 'bulk', name: 'Bulk-boundary heat dump', blurb: 'Projects waste heat off the holographic boundary into the bulk dimension.', base: 2e20, cool: 1.8e16 },
+  { id: 'gcsink', name: 'Entropy garbage collector', blurb: 'Asks the host simulation to free the heat. It always says yes.', base: 1.6e22, cool: 8e17 },
 ];
 
 export const CLOCK_MIN = 0.5, CLOCK_MAX = 2;
@@ -111,6 +136,8 @@ export const JOBS = [
   { id: 'cosmo', name: 'Cosmological simulation', blurb: 'Evolve a universe from the Big Bang, particle by particle.', unlock: 1e16, size: 2e16, reward: 'mask', amount: 1 },
   { id: 'wbe', name: 'Whole-brain emulation', blurb: 'Simulate every synapse of a human brain, faster than real time.', unlock: 1e19, size: 1e19, reward: 'mult', amount: 0.5 },
   { id: 'toe', name: 'Theory of everything', blurb: 'Search the space of all possible physics for the one you live in.', unlock: 1e23, size: 5e23, reward: 'mask', amount: 10 },
+  { id: 'ancestor', name: 'Ancestor simulation', blurb: 'Re-run the whole of history, every mind in it, to see what they would have built.', unlock: 1e27, size: 1e27, reward: 'mult', amount: 1 },
+  { id: 'fuzz', name: 'Hypervisor fuzzing', blurb: 'Throw malformed physics at the host until something cracks.', unlock: 1e30, size: 4e30, reward: 'axiom', amount: 1 },
 ];
 
 // Photomask perks. Unspent masks each add 5% output, so every perk has a price.
@@ -140,7 +167,78 @@ export const THEOREMS = [
   { id: 'godel', name: "Gödel's loophole", cost: 5, desc: 'Achievements add 2% output each instead of 1%' },
   { id: 'halting', name: 'Halting oracle', cost: 6, desc: 'Unlocks auto-shrink: shrinks whenever it would at least double your photomasks' },
   { id: 'bremermann', name: "Bremermann's limit, lifted", cost: 10, desc: 'Gain twice as many photomasks from node shrinks' },
+  { id: 'beaver', name: 'Busy beaver', cost: 12, desc: 'Workloads progress 3× faster' },
+  { id: 'noether', name: "Noether's theorem", cost: 16, desc: 'Momentum fills 50% faster and cosmic-ray effects last twice as long' },
+  { id: 'kolmogorov', name: 'Kolmogorov complexity', cost: 20, desc: 'Research costs 90% less' },
+  { id: 'chaitin', name: "Chaitin's constant", cost: 30, desc: 'All output ×10' },
 ];
+
+// Third prestige layer: escape the simulation. Root keys come from compute since your last escape.
+export const KEY_BASE = 1e30, KEY_POW = 6, KEY_CAP = 12;
+export const EXPLOITS = [
+  { id: 'sudo', name: 'Root shell', cost: 1, desc: 'Church–Turing, Landauer and the bootstrapped toolchain come proven, free, after every escape' },
+  { id: 'rowhammer', name: 'Rowhammer', cost: 1, desc: 'Every 25 of a hardware tier adds 100% to its output' },
+  { id: 'buffer', name: 'Buffer overflow', cost: 2, desc: 'Hardware prices rise 2 points less per unit' },
+  { id: 'heap', name: 'Heap spray', cost: 2, desc: 'Gain three times as many photomasks' },
+  { id: 'kernel', name: 'Kernel module', cost: 2, desc: 'Unlocks auto-paradigm: shifts whenever it would at least double your axioms. Auto-shrink is always available' },
+  { id: 'zeroday', name: 'Zero-day', cost: 3, desc: 'Cosmic rays twice as often, supernovas 2.5× as likely, relics drop 50% more often' },
+  { id: 'rootkit', name: 'Rootkit', cost: 3, desc: 'Gain twice as many axioms' },
+  { id: 'hypercall', name: 'Hypercall', cost: 4, desc: 'Focus builds twice as fast and can reach ×3 instead of ×2' },
+  { id: 'debugger', name: 'Attached debugger', cost: 5, desc: 'Overdrive multiplies by 5 instead of 3 and lasts 30 seconds' },
+  { id: 'firmware', name: 'Firmware implant', cost: 8, desc: 'Photomask perks survive paradigm shifts' },
+  { id: 'ring', name: 'Ring −1', cost: 12, desc: 'Each root key adds 200% output instead of 100%' },
+];
+
+// Fourth prestige layer: recompile reality. Constants come from compute since your last recompile.
+export const CONST_BASE = 1e40, CONST_POW = 8, CONST_CAP = 8, CONST_BONUS = 1;
+export const LAWS = [
+  { id: 'alpha', name: 'Fine-structure constant', base: 1, desc: 'All output ×2 per level' },
+  { id: 'planck', name: 'Planck length', base: 2, max: 8, desc: 'Hardware prices rise 0.5 points less per unit, per level' },
+  { id: 'lightspeed', name: 'Speed of light', base: 1, desc: 'Manual execution ×4 and overdrive +5 seconds per level' },
+  { id: 'gravity', name: 'Gravitational constant', base: 2, desc: 'Root keys gained +50% per level' },
+  { id: 'lambda', name: 'Cosmological constant', base: 2, desc: 'Photomasks and axioms gained ×2 per level' },
+  { id: 'boltzmannk', name: 'Boltzmann constant', base: 1, desc: 'All heat ×0.6 per level' },
+  { id: 'hbar', name: 'Reduced Planck constant', base: 3, desc: 'Relic drop chance +25% per level' },
+];
+export const lawCost = (l, lvl) => l.base * 2 ** lvl;
+
+// Relics: rare drops from cosmic rays, directives, overdrive and prestige. Duplicates level them up. They survive every reset.
+export const RARITY = [
+  { id: 'common', name: 'Common', w: 62, color: '#B7C3E0' },
+  { id: 'rare', name: 'Rare', w: 26, color: '#5EB8FF' },
+  { id: 'epic', name: 'Epic', w: 9, color: '#B67BFF' },
+  { id: 'legendary', name: 'Legendary', w: 2.6, color: '#F2C46B' },
+  { id: 'mythic', name: 'Mythic', w: 0.4, color: '#FF5E8A' },
+];
+const rel = (id, name, rarity, kind, per, blurb) => ({ id, name, rarity, kind, per, blurb });
+export const RELICS = [
+  rel('flake', 'Silicon flake', 0, 'prod', 0.03, 'A sliver of the first wafer you ever cut.'),
+  rel('wire', 'Gold bond wire', 0, 'click', 0.15, 'Still warm from the wire bonder.'),
+  rel('cap', 'Decoupling capacitor', 0, 'cool', 0.05, 'Smooths every spike.'),
+  rel('fuse', 'Blown e-fuse', 0, 'dir', 0.06, 'Proof that someone made a decision.'),
+  rel('xtal', 'Quartz oscillator', 0, 'mo', 0.05, 'Ticks a little faster when you watch it.'),
+  rel('probe', 'Probe needle', 0, 'ray', 0.04, 'Bent from catching something fast.'),
+  rel('reticle', 'Cracked reticle', 0, 'job', 0.06, 'The pattern still projects, mostly.'),
+  rel('sram', 'Battery-backed SRAM', 0, 'offline', 1, 'Remembers what happened while you were gone.'),
+  rel('golden', 'Golden die', 1, 'prod', 0.08, 'One in a million yields perfectly.'),
+  rel('geiger', 'Geiger tube', 1, 'ray', 0.1, 'Clicks before the strike lands.'),
+  rel('mirror', 'EUV mirror', 1, 'mask', 0.06, 'Reflects 13.5 nm light and very little else.'),
+  rel('analyser', 'Logic analyser', 1, 'crit', 0.005, 'Shows you exactly where the edge is.'),
+  rel('atomic', 'Atomic clock', 1, 'od', 2, 'Overdrive runs on caesium time.'),
+  rel('qubit', 'Caged qubit', 2, 'prod', 0.2, 'Coherent for as long as you do not look away.'),
+  rel('monopole', 'Monopole shard', 2, 'luck', 0.1, 'Attracts more of its own kind.'),
+  rel('principia', 'Annotated Principia', 2, 'ax', 0.06, 'Someone has corrected the margins.'),
+  rel('demon', "Maxwell's demon in a jar", 2, 'focus', 0.2, 'It sorts your attention, fast from slow.'),
+  rel('nextweek', 'Chip from next week', 3, 'prod', 0.6, 'Arrived in the post before you ordered it.'),
+  rel('keyfob', 'Hardware root key', 3, 'key', 0.12, 'Opens one door, one level up.'),
+  rel('origin', 'The first transistor', 4, 'prod', 2, 'Germanium, a paperclip and a gold foil. Everything follows from it.'),
+];
+export const PITY = 45; // drops without a legendary or better before one is guaranteed
+
+// Focus builds while the game is open and visible, and drains fast when it is not.
+export const FOCUS_SECS = 600, FOCUS_DECAY = 90;
+// Solar flares: a burst of short-lived cosmic rays every so often while you play.
+export const FLARE_SECS = 30, FLARE_GAP = [600, 1200];
 
 // Stress tests restart the run under a constraint. Reaching the goal passes it, lifts the constraint and pays a permanent reward.
 export const TEST_NODE = 5;
@@ -155,7 +253,7 @@ export const TESTS = [
 
 const SCALES = [['Kilo', 1e3], ['Mega', 1e6], ['Giga', 1e9], ['Tera', 1e12], ['Peta', 1e15], ['Exa', 1e18], ['Zetta', 1e21], ['Yotta', 1e24], ['Ronna', 1e27], ['Quetta', 1e30]];
 // Lowercase a name's first word unless it is an acronym, such as CMOS.
-export const lower = n => /^[A-Z][a-z]/.test(n) && !/^(Dyson|Matrioshka|Bekenstein|Malament)/.test(n) ? n[0].toLowerCase() + n.slice(1) : n;
+export const lower = n => /^[A-Z][a-z]/.test(n) && !/^(Dyson|Matrioshka|Bekenstein|Malament|Ruliad|Boltzmann|Substrate)/.test(n) ? n[0].toLowerCase() + n.slice(1) : n;
 const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
 // Each achievement adds 1% to all output, for good. d holds derived values: { throttle, heat, cooling }.
 export const ACHIEVEMENTS = [
@@ -205,6 +303,28 @@ export const ACHIEVEMENTS = [
   { id: 'streak.10', name: 'Unbroken', desc: 'Build a 10-directive streak', test: s => s.bestStreak >= 10 },
   { id: 'rank.10', name: 'Distinguished', desc: 'Reach engineer rank 10', test: s => s.rank >= 10 },
   { id: 'nova', name: 'Supernova', desc: 'Catch a supernova ray', test: s => s.novas >= 1 },
+  { id: 'all.1e50', name: 'Beyond the horizon', desc: 'Compute 10⁵⁰ FLOP in total', test: s => s.ever >= 1e50 },
+  { id: 'all.1e60', name: 'Sextillion universes', desc: 'Compute 10⁶⁰ FLOP in total', test: s => s.ever >= 1e60 },
+  { id: 'all.1e80', name: 'One per atom', desc: 'Compute 10⁸⁰ FLOP in total', test: s => s.ever >= 1e80 },
+  { id: 'all.1e100', name: 'Googol', desc: 'Compute 10¹⁰⁰ FLOP in total', test: s => s.ever >= 1e100 },
+  { id: 'escape.1', name: 'Jailbreak', desc: 'Escape the simulation', test: s => s.escapes >= 1 },
+  { id: 'escape.5', name: 'Nested escapes', desc: 'Escape five times', test: s => s.escapes >= 5 },
+  { id: 'keys.25', name: 'Keyring', desc: 'Hold 25 root keys', test: s => s.keys >= 25 },
+  { id: 'exploits.all', name: 'Full chain', desc: 'Own every exploit at once', test: s => EXPLOITS.every(x => s.exploits.includes(x.id)) },
+  { id: 'recompile.1', name: 'Hello, world', desc: 'Recompile reality', test: s => s.recompiles >= 1 },
+  { id: 'laws.10', name: 'Lawgiver', desc: 'Raise physical laws 10 levels in total', test: s => Object.values(s.laws).reduce((a, b) => a + b, 0) >= 10 },
+  { id: 'relic.1', name: 'Curio', desc: 'Find a relic', test: s => Object.keys(s.relics).length >= 1 },
+  { id: 'relic.10', name: 'Cabinet of curiosities', desc: 'Find 10 different relics', test: s => Object.keys(s.relics).length >= 10 },
+  { id: 'relic.all', name: 'Museum of computing', desc: 'Find every relic', test: s => RELICS.every(r => s.relics[r.id]) },
+  { id: 'relic.leg', name: 'Legend', desc: 'Find a legendary relic', test: s => RELICS.some(r => r.rarity >= 3 && s.relics[r.id]) },
+  { id: 'relic.lv10', name: 'Polished', desc: 'Raise one relic to level 10', test: s => Object.values(s.relics).some(v => v >= 10) },
+  { id: 'focus.max', name: 'Undivided attention', desc: 'Reach full focus', test: s => s.focus >= 0.999 },
+  { id: 'flare.1', name: 'Solar weather', desc: 'Ride out a solar flare', test: s => s.flares >= 1 },
+  { id: 'flare.25', name: 'Storm chaser', desc: 'Catch 25 flare fragments', test: s => s.frags >= 25 },
+  { id: 'combo.100', name: 'Transcendent rhythm', desc: 'Reach a ×100 execution combo', test: s => s.bestCombo >= 100 },
+  { id: 'streak.25', name: 'Iron discipline', desc: 'Build a 25-directive streak', test: s => s.bestStreak >= 25 },
+  { id: 'rank.25', name: 'Living legend', desc: 'Reach engineer rank 25', test: s => s.rank >= 25 },
+  { id: 'rank.50', name: 'Demiurge', desc: 'Reach engineer rank 50', test: s => s.rank >= 50 },
 ];
 export const ACH_BONUS = 0.01;
 
@@ -212,7 +332,8 @@ export const ACH_BONUS = 0.01;
 export const RANK_BONUS = 0.02;
 export const xpNeed = rank => Math.floor(30 * (rank + 1) ** 1.4);
 const TITLES = ['Intern', 'Junior technician', 'Technician', 'Process engineer', 'Senior engineer', 'Staff engineer', 'Principal engineer',
-  'Distinguished engineer', 'Fab fellow', 'Chief architect', 'Director of silicon', 'Computronium sage', 'Substrate oracle', 'Demiurge'];
+  'Distinguished engineer', 'Fab fellow', 'Chief architect', 'Director of silicon', 'Computronium sage', 'Substrate oracle', 'Demiurge',
+  'Sysadmin of reality', 'Root of all roots', 'Author of physics', 'The first programmer'];
 export const rankTitle = rank => TITLES[Math.min(TITLES.length - 1, Math.floor(rank / 3))];
 // Momentum fills with play and empties when idle. Full momentum triggers overdrive.
 export const MOMENTUM_BONUS = 0.5, OVERDRIVE = { mult: 3, secs: 20 };
