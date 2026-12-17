@@ -1,50 +1,55 @@
 export const GROWTH = 1.15;
-export const MASK_BASE = 1e10;
-export const MASK_BONUS = 0.05;
+export const MASK_BASE = 1e9;
+export const MASK_BONUS = 0.1;
 
 const gen = (id, name, blurb, base, rate, color, pattern, ups) => ({ id, name, blurb, base, rate, color, pattern, ups });
+const HEAT = {relay: 0.89, cmos: 5.2, core: 28, photonic: 150, neuro: 830, annealer: 4200, topo: 20000, femto: 96000, reversible: 1.3e5, dyson: 2e6, matrioshka: 8.7e6, bekenstein: 3.7e7}; // watts per unit
 
 export const GENERATORS = [
-  gen('relay', 'Relay logic gate', 'Clacking electromechanical switches. Slow, loud, honest.', 15, 0.1, '#E8A25C', 'dots',
+  gen('relay', 'Relay logic gate', 'Clacking electromechanical switches. Slow, loud, honest.', 12, 0.24, '#E8A25C', 'dots',
     ['Mercury-wetted contacts', 'Reed relay encapsulation', 'Latching relay matrices']),
-  gen('cmos', 'CMOS transistor array', 'Complementary pairs that only sip power when they switch.', 100, 1, '#F2C46B', 'stripes',
+  gen('cmos', 'CMOS transistor array', 'Complementary pairs that only sip power when they switch.', 140, 1.9, '#F2C46B', 'stripes',
     ['Strained silicon channels', 'High-k metal gates', 'Gate-all-around nanosheets']),
-  gen('core', 'Superscalar core', 'Out-of-order execution with speculative branch prediction.', 1100, 8, '#7FE3A8', 'grid',
+  gen('core', 'Superscalar core', 'Out-of-order execution with speculative branch prediction.', 1600, 14, '#7FE3A8', 'grid',
     ['Deep branch predictors', 'Simultaneous multithreading', 'Chiplet fabric']),
-  gen('photonic', 'Photonic interconnect', 'Silicon waveguides that move data as light instead of charge.', 12000, 47, '#5EE0D6', 'waves',
+  gen('photonic', 'Photonic interconnect', 'Silicon waveguides that move data as light instead of charge.', 18000, 100, '#5EE0D6', 'waves',
     ['Micro-ring modulators', 'Wavelength-division multiplexing', 'Co-packaged optics']),
-  gen('neuro', 'Neuromorphic mesh', 'Spiking memristor synapses that learn while they compute.', 130000, 260, '#6FB7FF', 'hex',
+  gen('neuro', 'Neuromorphic mesh', 'Spiking memristor synapses that learn while they compute.', 210000, 750, '#6FB7FF', 'hex',
     ['Memristive crossbars', 'Spike-timing plasticity', 'Dendritic compute units']),
-  gen('annealer', 'Quantum annealer', 'Superconducting flux qubits relaxing into ground states at 15 mK.', 1.4e6, 1400, '#9B7BFF', 'rings',
+  gen('annealer', 'Quantum annealer', 'Superconducting flux qubits relaxing into ground states at 15 mK.', 2.4e6, 5000, '#9B7BFF', 'rings',
     ['Flux-noise suppression', 'Reverse annealing schedules', 'Coherent many-body tunnelling']),
-  gen('topo', 'Topological qubit lattice', 'Majorana zero modes braided into fault-tolerant logic.', 2e7, 7800, '#C77DFF', 'braid',
+  gen('topo', 'Topological qubit lattice', 'Majorana zero modes braided into fault-tolerant logic.', 2.8e7, 32000, '#C77DFF', 'braid',
     ['Majorana braiding gates', 'Surface-code distillation', 'Logical qubit factories']),
-  gen('femto', 'Femtoscale foundry', 'Assembles logic from nuclear isomers, one femtometre at a time.', 3.3e8, 44000, '#FF7EB6', 'cross',
+  gen('femto', 'Femtoscale foundry', 'Assembles logic from nuclear isomers, one femtometre at a time.', 3.2e8, 2e5, '#FF7EB6', 'cross',
     ['Quark-gluon lithography', 'Isomer state latches', 'Strong-force interconnects']),
-  gen('reversible', 'Reversible logic core', 'Adiabatic gates that compute without erasing a single bit.', 5.1e9, 260000, '#FF9E7A', 'chevron',
+  gen('reversible', 'Reversible logic core', 'Adiabatic gates that compute without erasing a single bit.', 3.7e9, 1.2e6, '#FF9E7A', 'chevron',
     ['Billiard-ball logic', 'Adiabatic clocking', 'Landauer limit evasion']),
-  gen('dyson', 'Dyson compute swarm', 'A cloud of solar-powered processors in orbit around a star.', 7.5e10, 1.6e6, '#FFD36E', 'orbit',
+  gen('dyson', 'Dyson compute swarm', 'A cloud of solar-powered processors in orbit around a star.', 4.2e10, 7e6, '#FFD36E', 'orbit',
     ['Statite collectors', 'Laser-link backbones', 'Stellar lifting']),
-  gen('matrioshka', 'Matrioshka brain', 'Nested shells of computronium, each running on the waste heat of the last.', 1e12, 1e7, '#FFF1B8', 'shells',
+  gen('matrioshka', 'Matrioshka brain', 'Nested shells of computronium, each running on the waste heat of the last.', 4.9e11, 4e7, '#FFF1B8', 'shells',
     ['Cryogenic outer shells', 'Thermal cascade routing', 'Star-to-star relays']),
-  gen('bekenstein', 'Bekenstein-bound engine', 'Packs the most information physics allows into a sphere of spacetime.', 1.4e13, 6.5e7, '#FFFFFF', 'singularity',
+  gen('bekenstein', 'Bekenstein-bound engine', 'Packs the most information physics allows into a sphere of spacetime.', 5.6e12, 2.2e8, '#FFFFFF', 'singularity',
     ['Holographic encoding', 'Horizon-surface storage', 'Planck-scale registers']),
 ];
+for (const g of GENERATORS) g.heat = HEAT[g.id];
 
-const STEPS = [{ need: 10, cost: 20, mult: 2 }, { need: 25, cost: 250, mult: 2 }, { need: 50, cost: 5000, mult: 3 }];
+const STEPS = [{ need: 5, cost: 15, mult: 2 }, { need: 25, cost: 300, mult: 2 }, { need: 75, cost: 12000, mult: 3 }];
 
 export const UPGRADES = [
   ...GENERATORS.flatMap(g => g.ups.map((name, k) => ({
     id: `${g.id}.${k}`, name, kind: 'gen', target: g.id, need: STEPS[k].need,
     cost: g.base * STEPS[k].cost, mult: STEPS[k].mult, desc: `${g.name} output ×${STEPS[k].mult}`,
   }))),
+  { id: 'gaa', name: 'Gate-all-around nanosheets', kind: 'global', mult: 1.5, cost: 2500, desc: 'All output ×1.5' },
   { id: 'pipelining', name: 'Instruction pipelining', kind: 'click', mult: 2, cost: 120, desc: 'Manual execution ×2' },
   { id: 'simd', name: 'SIMD vector lanes', kind: 'clickpct', pct: 0.01, cost: 4000, desc: 'Each execution also adds 1% of your FLOP/s' },
   { id: 'euv', name: 'Extreme-ultraviolet lithography', kind: 'global', mult: 1.5, cost: 8e4, desc: 'All output ×1.5' },
   { id: 'tensor', name: 'Tensor cores', kind: 'clickpct', pct: 0.03, cost: 6e5, desc: 'Each execution adds another 3% of your FLOP/s' },
+  { id: 'chiplet', name: 'Chiplet disaggregation', kind: 'global', mult: 1.5, cost: 1.2e6, desc: 'All output ×1.5' },
   { id: 'telemetry', name: 'Cosmic-ray telemetry', kind: 'freq', mult: 2, cost: 2e6, desc: 'Cosmic-ray strikes appear twice as often' },
   { id: 'opticalnn', name: 'Optical neural inference', kind: 'syn', target: 'neuro', source: 'photonic', per: 0.02, cost: 3e6, desc: 'Neuromorphic mesh +2% per photonic interconnect' },
   { id: 'bspd', name: 'Backside power delivery', kind: 'global', mult: 1.5, cost: 9e6, desc: 'All output ×1.5' },
+  { id: 'hbm', name: 'High-bandwidth memory stacks', kind: 'global', mult: 1.5, cost: 6e7, desc: 'All output ×1.5' },
   { id: 'neuralbp', name: 'Neural branch prediction', kind: 'click', mult: 5, cost: 4e7, desc: 'Manual execution ×5' },
   { id: 'coherence', name: 'Coherence harvesting', kind: 'dur', mult: 2, cost: 2e8, desc: 'Cosmic-ray effects last twice as long' },
   { id: 'qnn', name: 'Quantum neural networks', kind: 'syn', target: 'neuro', source: 'annealer', per: 0.05, cost: 4e8, desc: 'Neuromorphic mesh +5% per quantum annealer' },
@@ -54,7 +59,80 @@ export const UPGRADES = [
   { id: 'ftq', name: 'Fault-tolerant everything', kind: 'global', mult: 2, cost: 1e13, desc: 'All output ×2' },
   { id: 'computronium', name: 'Computronium transmutation', kind: 'global', mult: 3, cost: 1e15, desc: 'All output ×3' },
   { id: 'rsi', name: 'Recursive self-improvement', kind: 'global', mult: 3, cost: 1e17, desc: 'All output ×3' },
+  { id: 'tim', name: 'Liquid-metal thermal interface', kind: 'cool', mult: 1.5, cost: 3000, desc: 'All cooling ×1.5' },
+  { id: 'dvfs', name: 'Dynamic voltage-frequency scaling', kind: 'heat', mult: 0.8, cost: 2e5, desc: 'All heat −20%' },
+  { id: 'microfluidic', name: 'Microfluidic die cooling', kind: 'cool', mult: 2, cost: 5e7, desc: 'All cooling ×2' },
+  { id: 'adiabatic', name: 'Adiabatic charge recovery', kind: 'heat', mult: 0.7, cost: 3e10, desc: 'All heat −30%' },
+  { id: 'scinter', name: 'Superconducting interconnects', kind: 'heat', mult: 0.5, cost: 5e13, desc: 'All heat −50%' },
+  { id: 'phonon', name: 'Phonon-engineered lattices', kind: 'cool', mult: 3, cost: 1e16, desc: 'All cooling ×3' },
 ];
+
+export const BASE_COOLING = 10;
+export const COOLERS = [
+  { id: 'fins', name: 'Aluminium heatsink', blurb: 'Extruded fins and a fan. The classic.', base: 60, cool: 3.2 },
+  { id: 'heatpipe', name: 'Heat-pipe array', blurb: 'Sealed copper tubes that boil and condense to move heat fast.', base: 4000, cool: 120 },
+  { id: 'liquid', name: 'Liquid cooling loop', blurb: 'Pumped coolant through microchannel cold plates.', base: 2e5, cool: 3200 },
+  { id: 'immersion', name: 'Two-phase immersion tank', blurb: 'Boards submerged in dielectric fluid that boils at 50 °C.', base: 1e7, cool: 89000 },
+  { id: 'cryo', name: 'Cryocooler', blurb: 'Pulse-tube refrigerators holding the fab at 4 kelvin.', base: 6e8, cool: 2.9e6 },
+  { id: 'dilution', name: 'Dilution refrigerator', blurb: 'Helium-3 mixing chambers that reach millikelvin.', base: 5e10, cool: 1.2e8 },
+  { id: 'radiative', name: 'Deep-space radiator', blurb: 'Kilometre-wide panels glowing infrared into the 3 K sky.', base: 4e12, cool: 5.1e9 },
+  { id: 'horizon', name: 'Event-horizon heat sink', blurb: 'Dumps waste heat across the horizon of a small black hole.', base: 3.5e14, cool: 2.3e11 },
+];
+
+export const CLOCK_MIN = 0.5, CLOCK_MAX = 2;
+export const JOB_GROWTH = 4;
+// Workloads take a share of output. Each completion pays its reward and the next level is 4× bigger.
+export const JOBS = [
+  { id: 'fold', name: 'Protein folding', blurb: 'Predict how amino-acid chains fold into working proteins.', unlock: 1500, size: 2000, reward: 'mult', amount: 0.25 },
+  { id: 'climate', name: 'Climate ensemble', blurb: 'A thousand coupled ocean-atmosphere models, run at once.', unlock: 5e5, size: 5e5, reward: 'cool', amount: 0.25 },
+  { id: 'llm', name: 'Language model training', blurb: 'Pre-train a trillion-parameter transformer on the whole web.', unlock: 1e9, size: 1e9, reward: 'click', amount: 1 },
+  { id: 'crypto', name: 'Cryptanalysis', blurb: 'Factor RSA-4096 with a fault-tolerant Shor circuit.', unlock: 1e12, size: 1e12, reward: 'payout', amount: 3 },
+  { id: 'cosmo', name: 'Cosmological simulation', blurb: 'Evolve a universe from the Big Bang, particle by particle.', unlock: 1e16, size: 2e16, reward: 'mask', amount: 1 },
+];
+
+// Photomask perks. Unspent masks each add 5% output, so every perk has a price.
+export const PERKS = [
+  { id: 'seed', name: 'Seed fab', cost: 1, desc: 'Start every run with 10 relay gates and 10 CMOS arrays' },
+  { id: 'detector', name: 'Cosmic-ray detector', cost: 1, desc: 'Cosmic-ray strikes come 50% more often' },
+  { id: 'autofab', name: 'Fab automation', cost: 2, desc: 'Automatically buys hardware and cooling when affordable' },
+  { id: 'microcode', name: 'Hand-tuned microcode', cost: 2, desc: 'Manual execution ×3, and each one adds 2% of your FLOP/s' },
+  { id: 'autores', name: 'Research automation', cost: 3, desc: 'Automatically buys research when affordable' },
+  { id: 'litho', name: 'Low-leakage lithography', cost: 3, desc: 'All heat −25%' },
+  { id: 'parallel', name: 'Parallel workloads', cost: 4, desc: 'Run two workloads at once' },
+  { id: 'keepjobs', name: 'Archived results', cost: 5, desc: 'Workload levels survive node shrinks' },
+  { id: 'keepres', name: 'Process library', cost: 8, desc: 'Research survives node shrinks' },
+];
+
+const SCALES = [['Kilo', 1e3], ['Mega', 1e6], ['Giga', 1e9], ['Tera', 1e12], ['Peta', 1e15], ['Exa', 1e18], ['Zetta', 1e21], ['Yotta', 1e24], ['Ronna', 1e27], ['Quetta', 1e30]];
+// Lowercase a name's first word unless it is an acronym, such as CMOS.
+export const lower = n => /^[A-Z][a-z]/.test(n) ? n[0].toLowerCase() + n.slice(1) : n;
+const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
+// Each achievement adds 1% to all output, for good. d holds derived values: { throttle, heat, cooling }.
+export const ACHIEVEMENTS = [
+  ...GENERATORS.map(g => ({ id: `first.${g.id}`, name: `${g.name} online`, desc: `Fabricate your first ${lower(g.name)}`, test: s => s.owned[g.id] >= 1 })),
+  ...GENERATORS.map(g => ({ id: `hundred.${g.id}`, name: `${g.name} ×100`, desc: `Own 100 at once`, test: s => s.owned[g.id] >= 100 })),
+  ...SCALES.map(([n, v]) => ({ id: `all.${n}`, name: `${n}scale`, desc: `Compute 1 ${n.toLowerCase()}FLOP in total`, test: s => s.all >= v })),
+  { id: 'clicks.100', name: 'Hand-assembled', desc: 'Execute 100 times by hand', test: s => s.clicks >= 100 },
+  { id: 'clicks.1k', name: 'Carpal tunnel', desc: 'Execute 1,000 times by hand', test: s => s.clicks >= 1000 },
+  { id: 'clicks.10k', name: 'Human co-processor', desc: 'Execute 10,000 times by hand', test: s => s.clicks >= 10000 },
+  { id: 'rays.1', name: 'Bit flip', desc: 'Collect a cosmic-ray strike', test: s => s.rays >= 1 },
+  { id: 'rays.10', name: 'Radiation hardened', desc: 'Collect 10 cosmic-ray strikes', test: s => s.rays >= 10 },
+  { id: 'rays.50', name: 'Cosmic-ray observatory', desc: 'Collect 50 cosmic-ray strikes', test: s => s.rays >= 50 },
+  { id: 'node.1', name: 'Tape-out', desc: 'Shrink to a new process node', test: s => s.node >= 1 },
+  { id: 'node.5', name: "Moore's law", desc: 'Shrink five times', test: s => s.node >= 5 },
+  { id: 'node.13', name: 'Ångström era', desc: 'Reach the 14 Å node', test: s => s.node >= 13 },
+  { id: 'res.10', name: 'Literature review', desc: 'Hold 10 research results at once', test: s => s.ups.length >= 10 },
+  { id: 'res.40', name: 'Principal investigator', desc: 'Hold 40 research results at once', test: s => s.ups.length >= 40 },
+  { id: 'jobs.1', name: 'Useful work', desc: 'Complete a workload', test: s => s.jobsDone >= 1 },
+  { id: 'jobs.10', name: 'Batch scheduler', desc: 'Complete 10 workloads', test: s => s.jobsDone >= 10 },
+  { id: 'jobs.50', name: 'Supercomputing centre', desc: 'Complete 50 workloads', test: s => s.jobsDone >= 50 },
+  { id: 'golden', name: 'Golden sample', desc: 'Run at ×2 clock without throttling, with real load', test: (s, d) => s.clock >= 2 && d.throttle >= 1 && d.heat >= 100 },
+  { id: 'runaway', name: 'Thermal runaway', desc: 'Let the fab throttle below 50%', test: (s, d) => d.throttle < 0.5 },
+  { id: 'cold.50', name: 'Cold storage', desc: 'Own 50 cooling units at once', test: s => sum(s.cooled) >= 50 },
+  { id: 'hawking', name: 'Hawking radiation', desc: 'Build an event-horizon heat sink', test: s => s.cooled.horizon >= 1 },
+  { id: 'perk.1', name: 'Mask aligner', desc: 'Spend photomasks on a perk', test: s => s.perks.length >= 1 },
+];
+export const ACH_BONUS = 0.01;
 
 const NODES = ['180 nm', '130 nm', '90 nm', '65 nm', '45 nm', '32 nm', '22 nm', '14 nm', '10 nm', '7 nm', '5 nm', '3 nm', '2 nm',
   '14 Å', '10 Å', '7 Å', '5 Å', '3 Å', '2 Å', '1 Å'];

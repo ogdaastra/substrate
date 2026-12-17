@@ -102,7 +102,7 @@ export class Scene3D {
     this.scene.add(new AmbientLight('#8C9BFF', 0.5));
     const key = new DirectionalLight('#ffffff', 1.3); key.position.set(-2, 3, 4); this.scene.add(key);
     this.light = new PointLight('#5EE0D6', 3, 0, 2); this.scene.add(this.light);
-    this.lightBase = new Color('#5EE0D6'); this.lightFlash = new Color('#ffffff');
+    this.lightBase = new Color('#5EE0D6'); this.lightFlash = new Color('#ffffff'); this.lightHot = new Color('#FF6A3D'); this.lightNow = new Color(); this.heat = 0; this.hot = 0;
 
     this.buildWafer();
     this.buildChip();
@@ -352,8 +352,11 @@ export class Scene3D {
 
     this.glow *= Math.exp(-dt * 2.5);
     this.light.position.set(this.tx * 1.5, -this.ty * 1.5, 1.2);
-    this.light.color.copy(this.lightBase).lerp(this.lightFlash, this.glow);
-    this.light.intensity = 3 + this.glow * 9;
+    // Running hot tints the key light toward orange and makes it flicker.
+    this.hot += (Math.min(1, Math.max(0, (this.heat - 0.8) / 0.5)) - this.hot) * Math.min(1, dt * 2);
+    this.lightNow.copy(this.lightBase).lerp(this.lightHot, this.hot * (0.85 + 0.15 * Math.sin(t * 9)));
+    this.light.color.copy(this.lightNow).lerp(this.lightFlash, this.glow);
+    this.light.intensity = 3 + this.glow * 9 + this.hot * 2;
     this.farShadow.position.set(0.18 - camX * 0.25, -0.22 - camY * 0.25, WAFER_Z + 0.01);
 
     this.wafer.rotation.z += dt * 0.01;

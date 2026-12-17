@@ -1,60 +1,102 @@
-import { GENERATORS, UPGRADES, MASK_BASE, MASK_BONUS, nodeName } from './data.js';
+import { GENERATORS, UPGRADES, COOLERS, JOBS, PERKS, ACHIEVEMENTS, MASK_BASE, MASK_BONUS, ACH_BONUS, nodeName } from './data.js';
 import * as G from './game.js';
 import { fmt, fmtTime } from './format.js';
 
 const $ = id => document.getElementById(id);
 const UP = Object.fromEntries(UPGRADES.map(u => [u.id, u]));
+const LEFT = ['gens', 'cool'];
+const pct = x => `${Math.round(x * 100)}%`;
+
+const REWARD = {
+  mult: (j, lv) => `All output +${pct(j.amount)} per completion. Now +${pct(j.amount * lv)}.`,
+  cool: (j, lv) => `All cooling +${pct(j.amount)} per completion. Now +${pct(j.amount * lv)}.`,
+  click: (j, lv) => `Manual execution +${pct(j.amount)} per completion. Now +${pct(j.amount * lv)}.`,
+  payout: j => `Pays ${j.amount}× its size in FLOP when it finishes.`,
+  mask: () => 'Each completion grants a photomask.',
+};
+
+// Shared row markup for anything bought in quantity: hardware and cooling.
+const rowHTML = (cls, x, i, color) => `
+  <li><button class="gen ${cls}" data-id="${x.id}" style="--c:${color}">
+    <span class="tier" aria-hidden="true">${i + 1}</span>
+    <span class="gen-main">
+      <span class="gen-name">${x.name}</span>
+      <span class="gen-blurb">${x.blurb}</span>
+      <span class="gen-meta"><span class="gen-cost"></span><span class="gen-prod"></span></span>
+    </span>
+    <span class="gen-owned">0</span>
+    <span class="gen-bar" aria-hidden="true"><span></span></span>
+  </button></li>`;
+const rowRefs = (sel, list) => [...document.querySelectorAll(sel)].map((el, i) => ({
+  el, li: el.parentElement, x: list[i],
+  cost: el.querySelector('.gen-cost'), prod: el.querySelector('.gen-prod'), owned: el.querySelector('.gen-owned'), bar: el.querySelector('.gen-bar span'),
+}));
+const COOL_COLORS = ['#9FB4FF', '#7FC8FF', '#5EE0D6', '#62C9F0', '#8AA8FF', '#B39BFF', '#D6E4FF', '#FFFFFF'];
 
 export class UI {
   constructor(state, hooks) {
-    this.s = state; this.h = hooks; this.amt = 1; this.upKey = null; this.upEls = [];
-    this.buildGens();
+    this.s = state; this.h = hooks; this.amt = 1; this.upKey = null; this.upEls = []; this.jobKey = null; this.perkKey = null;
+    this.left = 'gens'; this.right = 'res';
+    $('gens').innerHTML = GENERATORS.map((g, i) => rowHTML('', g, i, g.color)).join('') + '<li class="mystery" id="mystery"></li>';
+    $('coolers').innerHTML = COOLERS.map((k, i) => rowHTML('cooler', k, i, COOL_COLORS[i])).join('') + '<li class="mystery" id="coolMystery"></li>';
+    this.rows = rowRefs('#gens .gen', GENERATORS);
+    this.coolRows = rowRefs('#coolers .gen', COOLERS);
+    this.rowById = Object.fromEntries([...this.rows, ...this.coolRows].map(r => [r.x.id, r]));
     this.bind();
+    this.select('gens');
   }
 
-  setState(s) { this.s = s; this.upKey = null; }
+  setState(s) { this.s = s; this.upKey = this.jobKey = this.perkKey = null; }
 
-  buildGens() {
-    $('gens').innerHTML = GENERATORS.map((g, i) => `
-      <li><button class="gen" data-id="${g.id}" style="--c:${g.color}">
-        <span class="tier" aria-hidden="true">${i + 1}</span>
-        <span class="gen-main">
-          <span class="gen-name">${g.name}</span>
-          <span class="gen-blurb">${g.blurb}</span>
-          <span class="gen-meta"><span class="gen-cost"></span><span class="gen-prod"></span></span>
-        </span>
-        <span class="gen-owned">0</span>
-        <span class="gen-bar" aria-hidden="true"><span></span></span>
-      </button></li>`).join('') + '<li class="mystery" id="mystery"></li>';
-    this.rows = [...document.querySelectorAll('.gen')].map((el, i) => ({
-      el, li: el.parentElement, g: GENERATORS[i],
-      cost: el.querySelector('.gen-cost'), prod: el.querySelector('.gen-prod'), owned: el.querySelector('.gen-owned'),
-      bar: el.querySelector('.gen-bar span'),
-    }));
-    this.rowById = Object.fromEntries(this.rows.map(r => [r.g.id, r]));
+  // Desktop shows one section per side panel; phones show one section in total.
+  select(sec) {
+    if (LEFT.includes(sec)) { this.left = sec; this.side = 'left'; } else { this.right = sec; this.side = 'right'; }
+    const app = document.querySelector('.app');
+    app.dataset.side = this.side;
+    for (const el of document.querySelectorAll('.sec')) el.classList.toggle('on', el.dataset.sec === (LEFT.includes(el.dataset.sec) ? this.left : this.right));
+    for (const b of document.querySelectorAll('.subtabs button')) b.setAttribute('aria-pressed', b.dataset.sec === this.left || b.dataset.sec === this.right);
+    const active = this.side === 'left' ? this.left : this.right;
+    for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.sec === active);
+    if (this.s) this.update(Date.now());
   }
 
   bind() {
-    $('gens').addEventListener('click', e => { const b = e.target.closest('.gen'); if (b) this.h.buyGen(b.dataset.id, this.amt); });
+    const h = this.h;
+    $('gens').addEventListener('click', e => { const b = e.target.closest('.gen'); if (b) h.buyGen(b.dataset.id, this.amt); });
+    $('coolers').addEventListener('click', e => { const b = e.target.closest('.gen'); if (b) h.buyCooler(b.dataset.id, this.amt); });
     $('buyAmt').addEventListener('click', e => {
       const b = e.target.closest('button');
       if (!b) return;
       this.amt = b.dataset.amt === 'max' ? 'max' : +b.dataset.amt;
       for (const x of $('buyAmt').children) x.setAttribute('aria-pressed', x === b);
+      h.ui();
       this.update(Date.now());
     });
-    $('tabs').addEventListener('click', e => {
-      const b = e.target.closest('button');
-      if (!b) return;
-      document.querySelector('.app').dataset.tab = b.dataset.tab;
-      for (const x of $('tabs').children) x.setAttribute('aria-pressed', x === b);
-    });
-    $('ups').addEventListener('click', e => { const b = e.target.closest('.up'); if (b) this.h.buyUp(b.dataset.id); });
-    $('shrinkBtn').addEventListener('click', () => this.h.shrink());
-    $('statsBtn').addEventListener('click', () => { this.fillStats(); $('stats').showModal(); });
-    $('exportBtn').addEventListener('click', () => { $('saveText').value = this.h.exportSave(); $('saveText').select(); });
-    $('importBtn').addEventListener('click', () => this.h.importSave($('saveText').value.trim()));
-    $('resetBtn').addEventListener('click', () => this.h.reset());
+    for (const nav of [$('tabs'), ...document.querySelectorAll('.subtabs')]) {
+      nav.addEventListener('click', e => { const b = e.target.closest('button[data-sec]'); if (b) { this.select(b.dataset.sec); h.ui(); } });
+    }
+    $('ups').addEventListener('click', e => { const b = e.target.closest('.up'); if (b) h.buyUp(b.dataset.id); });
+    $('jobs').addEventListener('click', e => { const b = e.target.closest('.job-toggle'); if (b) h.toggleJob(b.dataset.id); });
+    $('perks').addEventListener('click', e => { const b = e.target.closest('.perk'); if (b) h.buyPerk(b.dataset.id); });
+    $('alloc').addEventListener('input', e => h.setAlloc(+e.target.value));
+    $('clock').addEventListener('input', e => h.setClock(+e.target.value));
+    $('autoFab').addEventListener('change', e => h.setAuto('fab', e.target.checked));
+    $('autoRes').addEventListener('change', e => h.setAuto('res', e.target.checked));
+    $('shrinkBtn').addEventListener('click', () => h.shrink());
+    $('muteBtn').addEventListener('click', () => h.toggleMute());
+    $('vol').addEventListener('input', e => h.setVol(+e.target.value));
+    $('statsBtn').addEventListener('click', () => { this.fillStats(); $('stats').showModal(); h.ui(); });
+    $('achBtn').addEventListener('click', () => { this.fillAch(); $('achDlg').showModal(); h.ui(); });
+    $('exportBtn').addEventListener('click', () => { $('saveText').value = h.exportSave(); $('saveText').select(); });
+    $('importBtn').addEventListener('click', () => h.importSave($('saveText').value.trim()));
+    $('resetBtn').addEventListener('click', () => h.reset());
+  }
+
+  setSound(muted, vol) {
+    $('muteBtn').setAttribute('aria-pressed', muted);
+    $('muteBtn').setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
+    $('vol').value = vol;
+    $('volOut').textContent = pct(vol);
   }
 
   flash(id) {
@@ -75,66 +117,171 @@ export class UI {
     if (handTxt !== this.lastHand) { this.lastHand = handTxt; $('handRate').textContent = handTxt; }
   }
 
-  update(now) {
-    const s = this.s, gm = G.globalMult(s, now);
-    $('node').textContent = `Process node ${nodeName(s.node)}`;
-
+  rowsUpdate(rows, owned, visible, info) {
+    const s = this.s;
     let mystery = null;
-    for (const r of this.rows) {
-      const { g } = r, owned = s.owned[g.id];
-      const visible = owned > 0 || s.run >= g.base * 0.4 || g === GENERATORS[0];
-      r.li.hidden = !visible;
-      if (!visible) { mystery ??= g; continue; }
-      const n = this.amt === 'max' ? Math.max(1, G.maxAffordable(g.base, owned, s.bank)) : this.amt;
-      const cost = G.costOf(g.base, owned, n), each = g.rate * G.genMult(s, g) * gm;
+    rows.forEach((r, i) => {
+      const { x } = r, n0 = owned[x.id];
+      const vis = visible(x, i);
+      r.li.hidden = !vis;
+      if (!vis) { mystery ??= x; return; }
+      const n = this.amt === 'max' ? Math.max(1, G.maxAffordable(x.base, n0, s.bank)) : this.amt;
+      const cost = G.costOf(x.base, n0, n);
       r.el.classList.toggle('cant', cost > s.bank);
       r.bar.style.transform = `scaleX(${Math.min(1, s.bank / cost)})`;
       r.cost.textContent = `×${n} for ${fmt(cost, 'FLOP')}`;
-      r.prod.textContent = owned ? fmt(each * owned, 'FLOP/s') : `+${fmt(each, 'FLOP/s')} each`;
-      r.owned.textContent = owned.toLocaleString();
-    }
-    $('mystery').hidden = !mystery;
-    if (mystery) $('mystery').textContent = `Undiscovered architecture. Reveals after ${fmt(mystery.base * 0.4, 'FLOP')} computed this run.`;
+      r.prod.textContent = info(x, n0);
+      r.owned.textContent = n0.toLocaleString();
+    });
+    return mystery;
+  }
 
+  update(now) {
+    const s = this.s, gm = G.globalMult(s, now), th = G.thermal(s);
+    $('node').textContent = `Process node ${nodeName(s.node)}`;
+    const share = G.jobShare(s);
+    $('jobRate').textContent = share ? `${pct(share)} to workloads` : '';
+
+    {
+      const m = this.rowsUpdate(this.rows, s.owned, (g, i) => s.owned[g.id] > 0 || s.run >= g.base * 0.4 || i === 0, (g, n) => {
+        const each = g.rate * G.genMult(s, g) * gm * th.factor, heat = g.heat * s.clock ** 2;
+        return n ? `${fmt(each * n, 'FLOP/s')} · ${fmt(heat * n, 'W')}` : `+${fmt(each, 'FLOP/s')} · ${fmt(heat, 'W')} each`;
+      });
+      $('mystery').hidden = !m;
+      if (m) $('mystery').textContent = `Undiscovered architecture. Reveals after ${fmt(m.base * 0.4, 'FLOP')} computed this run.`;
+      const cm = G.coolMult(s);
+      const k = this.rowsUpdate(this.coolRows, s.cooled, (x, i) => G.coolerVisible(s, x, i), (x, n) =>
+        n ? `Removes ${fmt(x.cool * cm * n, 'W')}` : `Removes ${fmt(x.cool * cm, 'W')} each`);
+      $('coolMystery').hidden = !k;
+      if (k) $('coolMystery').textContent = `Undiscovered cooling. Reveals after ${fmt(k.base * 0.3, 'FLOP')} computed this run.`;
+    }
+
+    // Research
     const avail = UPGRADES.filter(u => G.upVisible(s, u)).sort((a, b) => a.cost - b.cost);
     const key = avail.map(u => u.id).join();
     if (key !== this.upKey) {
       this.upKey = key;
       $('ups').innerHTML = avail.length
-        ? avail.map(u => `<li><button class="up" data-id="${u.id}"><span class="up-top"><span>${u.name}</span><span class="up-cost">${fmt(u.cost, 'FLOP')}</span></span><span class="up-desc">${u.desc}</span></button></li>`).join('')
+        ? avail.map(u => `<li><button class="up k-${u.kind}" data-id="${u.id}"><span class="up-top"><span>${u.name}</span><span class="up-cost">${fmt(u.cost, 'FLOP')}</span></span><span class="up-desc">${u.desc}</span></button></li>`).join('')
         : '<li class="empty">New research appears as your fab grows.</li>';
       this.upEls = [...$('ups').querySelectorAll('.up')].map(el => [el, UP[el.dataset.id]]);
     }
     let ready = 0;
     for (const [el, u] of this.upEls) { const can = s.bank >= u.cost; el.classList.toggle('can', can); ready += can; }
-    $('resBadge').textContent = ready || '';
     $('researched').textContent = s.ups.length ? `${s.ups.length} of ${UPGRADES.length} researched` : '';
 
-    const p = G.pendingMasks(s);
-    $('masks').textContent = `${s.masks} (+${Math.round(s.masks * MASK_BONUS * 100)}%)`;
+    // Workloads
+    const vis = JOBS.filter(j => G.jobVisible(s, j)), next = JOBS.find(j => !G.jobVisible(s, j));
+    const jkey = vis.map(j => j.id).join() + '|' + s.jobs.active.join() + '|' + vis.map(j => s.jobs.level[j.id]).join();
+    if (jkey !== this.jobKey) {
+      this.jobKey = jkey;
+      $('jobs').innerHTML = vis.map(j => {
+        const on = s.jobs.active.includes(j.id), lv = s.jobs.level[j.id];
+        return `<li class="job${on ? ' on' : ''}" data-id="${j.id}">
+          <div class="job-top"><span class="job-name">${j.name}</span><span class="job-lvl">${lv ? `Level ${lv}` : 'New'}</span></div>
+          <p class="job-blurb">${j.blurb}</p>
+          <p class="job-reward">${REWARD[j.reward](j, lv)}</p>
+          <div class="job-bar"><span></span></div>
+          <div class="job-meta"><span class="job-prog"></span><span class="job-eta"></span></div>
+          <button class="job-toggle" data-id="${j.id}" aria-pressed="${on}">${on ? 'Running. Stop' : 'Run'}</button>
+        </li>`;
+      }).join('') + (next ? `<li class="mystery">Next workload unlocks after ${fmt(next.unlock, 'FLOP')} computed this run.</li>` : '');
+      this.jobEls = [...$('jobs').querySelectorAll('.job')].map(el => ({
+        el, j: JOBS.find(j => j.id === el.dataset.id), bar: el.querySelector('.job-bar span'), prog: el.querySelector('.job-prog'), eta: el.querySelector('.job-eta'),
+      }));
+    }
+    const per = share ? G.totalRate(s, now) * share / s.jobs.active.length : 0;
+    for (const r of this.jobEls) {
+      const size = G.jobSize(s, r.j), p = s.jobs.progress[r.j.id], on = s.jobs.active.includes(r.j.id);
+      r.bar.style.transform = `scaleX(${Math.min(1, p / size)})`;
+      r.prog.textContent = `${fmt(p)} / ${fmt(size, 'FLOP')}`;
+      r.eta.textContent = on && per > 0 ? `${fmtTime((size - p) / per)} left` : on ? 'Stalled' : 'Idle';
+    }
+    $('alloc').value = s.jobs.alloc;
+    $('allocOut').textContent = pct(s.jobs.alloc);
+    const slots = G.jobSlots(s);
+    $('slots').textContent = `${slots} workload slot${slots > 1 ? 's' : ''}. ${s.jobs.active.length ? `${pct(share)} of output goes to workloads.` : 'Nothing running, so all output goes to your bank.'}`;
+    const idle = vis.length > 0 && s.jobs.active.length < Math.min(slots, vis.length);
+
+    // Photomasks, perks, automation
+    const p = G.pendingMasks(s), free = G.freeMasks(s), total = G.totalMasks(s);
+    $('masks').textContent = `${total} (${free} unspent)`;
+    $('maskBonus').textContent = `+${pct(free * MASK_BONUS)}`;
     $('pending').textContent = p;
     $('shrinkBtn').disabled = p < 1;
     $('shrinkBtn').textContent = `Shrink to ${nodeName(s.node + 1)}`;
     $('shrinkNote').textContent = `Next photomask at ${fmt(MASK_BASE * (G.masksFor(s.all) + 1) ** 3, 'FLOP')} computed in total.`;
+    const pkey = s.perks.join() + '|' + free;
+    if (pkey !== this.perkKey) {
+      this.perkKey = pkey;
+      $('perks').innerHTML = PERKS.map(k => {
+        const own = s.perks.includes(k.id), can = !own && free >= k.cost;
+        return `<li><button class="perk${own ? ' own' : can ? ' can' : ''}" data-id="${k.id}"${own ? ' aria-disabled="true"' : ''}>
+          <span class="up-top"><span>${k.name}</span><span class="perk-cost">${own ? 'Installed' : `${k.cost} mask${k.cost > 1 ? 's' : ''}`}</span></span>
+          <span class="up-desc">${k.desc}</span></button></li>`;
+      }).join('');
+    }
+    const af = s.perks.includes('autofab'), ar = s.perks.includes('autores');
+    $('autos').hidden = !af && !ar;
+    $('autoFabRow').hidden = !af; $('autoResRow').hidden = !ar;
+    $('autoFab').checked = s.auto.fab; $('autoRes').checked = s.auto.res;
+    const perkReady = PERKS.some(k => !s.perks.includes(k.id) && free >= k.cost);
 
-    $('buffs').innerHTML = s.buffs.filter(b => b.until > now)
-      .map(b => `<span class="buff">${b.name} ×${b.mult}, ${Math.ceil((b.until - now) / 1000)}s</span>`).join('');
+    // Thermals
+    const load = th.load;
+    $('thPct').textContent = pct(load);
+    $('thFill').style.transform = `scaleX(${Math.min(1, load / 1.5)})`;
+    $('thHeat').textContent = fmt(th.heat, 'W');
+    $('thCool').textContent = fmt(th.cooling, 'W');
+    const state = th.throttle < 1 ? `Throttled to ${pct(th.throttle)}` : load > 0.85 ? 'Running warm' : 'Nominal';
+    $('thState').textContent = state;
+    $('thermal').dataset.state = th.throttle < 1 ? 'hot' : load > 0.85 ? 'warm' : 'ok';
+    if (document.activeElement !== $('clock')) $('clock').value = s.clock;
+    $('clockOut').textContent = `${s.clock.toFixed(2)}×`;
+    const coolBuyable = COOLERS.some((k, i) => G.coolerVisible(s, k, i) && G.costOf(k.base, s.cooled[k.id]) <= s.bank);
+
+    this.badge('res', ready || '');
+    this.badge('jobs', idle ? '!' : '');
+    this.badge('masks', p >= 1 ? `+${p}` : perkReady ? '!' : '');
+    this.badge('cool', th.throttle < 1 && coolBuyable ? '!' : '');
+    $('achCount').textContent = `${s.ach.length}/${ACHIEVEMENTS.length}`;
+
+    const bk = s.buffs.filter(b => b.until > now).map(b => `<span class="buff">${b.name} ×${b.mult}, ${Math.ceil((b.until - now) / 1000)}s</span>`).join('');
+    if (bk !== this.lastBuffs) { this.lastBuffs = bk; $('buffs').innerHTML = bk; }
+  }
+
+  badge(k, v) {
+    for (const el of document.querySelectorAll(`[data-badge="${k}"]`)) if (el.textContent !== String(v)) el.textContent = v;
   }
 
   fillStats() {
-    const s = this.s, now = Date.now();
+    const s = this.s, now = Date.now(), th = G.thermal(s);
     const rows = [
       ['Computed this run', fmt(s.run, 'FLOP')],
       ['Computed in total', fmt(s.all, 'FLOP')],
       ['Current output', fmt(G.totalRate(s, now), 'FLOP/s')],
       ['Per manual execution', fmt(G.clickPower(s, now), 'FLOP')],
       ['Manual executions', s.clicks.toLocaleString()],
+      ['Clock and throttle', `${s.clock.toFixed(2)}× at ${pct(th.throttle)}`],
+      ['Heat and cooling', `${fmt(th.heat, 'W')} of ${fmt(th.cooling, 'W')}`],
+      ['Workloads completed', s.jobsDone.toLocaleString()],
+      ['Cosmic rays collected', s.rays.toLocaleString()],
       ['Time this run', fmtTime((now - s.runStart) / 1000)],
       ['Process node', nodeName(s.node)],
-      ['Photomasks', s.masks],
+      ['Photomasks', `${G.totalMasks(s)} (${G.freeMasks(s)} unspent)`],
+      ['Achievements', `${s.ach.length} of ${ACHIEVEMENTS.length} (+${pct(s.ach.length * ACH_BONUS)})`],
     ];
     $('statList').innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
     $('saveText').value = '';
+  }
+
+  fillAch() {
+    const s = this.s;
+    $('achSum').textContent = `${s.ach.length} of ${ACHIEVEMENTS.length} · +${pct(s.ach.length * ACH_BONUS)} output`;
+    $('achGrid').innerHTML = ACHIEVEMENTS.map(a => {
+      const got = s.ach.includes(a.id);
+      return `<li class="ach-item${got ? ' got' : ''}"><span class="ach-gem" aria-hidden="true"></span><span class="ach-text"><b>${a.name}</b><span>${a.desc}</span></span><span class="sr">${got ? 'Unlocked' : 'Locked'}</span></li>`;
+    }).join('');
   }
 
   log(msg) {
@@ -144,11 +291,12 @@ export class UI {
     while ($('log').children.length > 4) $('log').lastChild.remove();
   }
 
-  toast(title, text) {
+  toast(title, text, kind = '') {
     const t = document.createElement('div');
-    t.className = 'toast';
+    t.className = `toast ${kind}`;
     t.append(Object.assign(document.createElement('strong'), { textContent: title }), Object.assign(document.createElement('span'), { textContent: text }));
     $('toasts').append(t);
+    while ($('toasts').children.length > 4) $('toasts').firstChild.remove();
     setTimeout(() => t.classList.add('out'), 4500);
     setTimeout(() => t.remove(), 5000);
   }

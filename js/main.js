@@ -1,7 +1,8 @@
 import { Die } from './die.js';
 import { UI } from './ui.js';
+import { Sound } from './audio.js';
 import * as G from './game.js';
-import { GENERATORS, UPGRADES, nodeName } from './data.js';
+import { GENERATORS, UPGRADES, COOLERS, PERKS, nodeName, lower } from './data.js';
 import { fmt, fmtTime } from './format.js';
 
 const gridFor = node => Math.min(36 + node * 4, 72);
@@ -33,6 +34,11 @@ function floatText({ x, y }, text) {
   if (floats.childElementCount > 24) floats.firstChild.remove();
 }
 
+const sfx = new Sound();
+const unlockAudio = () => sfx.unlock();
+addEventListener('pointerdown', unlockAudio, true);
+addEventListener('keydown', unlockAudio, true);
+
 // Clicks feed an exponential moving average, so steady clicking shows up as FLOP/s.
 let hand = 0;
 let scene = null;
@@ -46,10 +52,12 @@ const hooks = {
       scene.shock(x, y);
       floatText(scene.project(x, y), '+' + fmt(v));
     } else die.burst(x, y, '+' + fmt(v));
+    sfx.click();
     if (s.clicks >= 12) hint.hidden = true;
   },
   onAnomaly(x, y) {
     const r = G.collectAnomaly(s, Date.now());
+    sfx.rayCollect();
     scene?.shock(x, y, true);
     scene?.flash('#F2C46B');
     ui.toast(r.title, r.text);
@@ -63,7 +71,7 @@ try {
   die = new Die(document.createElement('canvas'), hooks, mobile ? 1024 : 1280, mobile ? 512 : 768);
   die.layout(s.seed, gridFor(s.node));
   const { Scene3D } = await import('./scene.js');
-  scene = new Scene3D($('gl'), $('stage'), die, { reduced, mobile });
+  scene = new Scene3D($('gl'), $('chipZone'), die, { reduced, mobile });
 } catch (e) {
   console.warn('WebGL unavailable, using the flat renderer', e);
   scene = null;
@@ -81,33 +89,69 @@ function restart(msg) {
   die.update(s.owned);
   scene?.onLayout();
   hint.hidden = s.clicks >= 12;
+  wasHot = false;
   save();
   ui.update(Date.now());
   ui.log(msg);
 }
 
+function buyRow(list, buy, owned, sound, id, amt) {
+  const i = list.findIndex(x => x.id === id), x = list[i], n0 = owned()[id];
+  const n = amt === 'max' ? G.maxAffordable(x.base, n0, s.bank) : amt;
+  if (!buy(s, id, n)) { sfx.denied(); return null; }
+  sound(i);
+  ui.flash(id);
+  ui.update(Date.now());
+  return { x, first: n0 === 0 };
+}
+
 const ui = new UI(s, {
   buyGen(id, amt) {
-    const g = GENERATORS.find(x => x.id === id), owned = s.owned[id];
-    const n = amt === 'max' ? G.maxAffordable(g.base, owned, s.bank) : amt;
-    if (!G.buyGen(s, id, n)) return;
-    if (owned === 0) ui.log(`First ${g.name.toLowerCase()} fabricated`);
+    const r = buyRow(GENERATORS, G.buyGen, () => s.owned, i => sfx.buy(i), id, amt);
+    if (!r) return;
+    if (r.first) ui.log(`First ${lower(r.x.name)} fabricated`);
     die.update(s.owned);
-    scene?.flash(g.color);
-    ui.flash(id);
-    ui.update(Date.now());
+    scene?.flash(r.x.color);
+  },
+  buyCooler(id, amt) {
+    const r = buyRow(COOLERS, G.buyCooler, () => s.cooled, () => sfx.cooler(), id, amt);
+    if (!r) return;
+    if (r.first) ui.log(`First ${lower(r.x.name)} installed`);
+    scene?.flash('#8FC8FF');
   },
   buyUp(id) {
-    if (!G.buyUp(s, id)) return;
-    ui.log(`Researched ${UPGRADES.find(u => u.id === id).name.toLowerCase()}`);
+    if (!G.buyUp(s, id)) { sfx.denied(); return; }
+    sfx.research();
+    ui.log(`Researched ${lower(UPGRADES.find(u => u.id === id).name)}`);
     scene?.flash('#5EE0D6');
     ui.update(Date.now());
   },
+  buyPerk(id) {
+    const p = PERKS.find(x => x.id === id);
+    if (!G.buyPerk(s, id)) { if (!s.perks.includes(id)) sfx.denied(); return; }
+    sfx.perk();
+    ui.log(`Perk installed: ${lower(p.name)}`);
+    scene?.flash('#9B7BFF');
+    ui.update(Date.now());
+  },
+  toggleJob(id) {
+    G.toggleJob(s, id);
+    sfx.ui();
+    ui.update(Date.now());
+  },
+  setAlloc(v) { s.jobs.alloc = Math.min(0.9, Math.max(0.05, v)); sfx.dial(1 + v); ui.update(Date.now()); },
+  setClock(v) { G.setClock(s, v); sfx.dial(s.clock); ui.update(Date.now()); },
+  setAuto(k, on) { s.auto[k] = on; sfx.ui(); },
+  toggleMute() { sfx.setMuted(!sfx.muted); ui.setSound(sfx.muted, sfx.vol); sfx.ui(); },
+  setVol(v) { sfx.setVol(v); ui.setSound(sfx.muted, sfx.vol); sfx.ui(); },
+  ui: () => sfx.ui(),
   shrink() {
     const p = G.pendingMasks(s);
-    if (p < 1 || !confirm(`Shrink to ${nodeName(s.node + 1)}? Your fab and research reset, and you gain ${p} photomask${p > 1 ? 's' : ''}.`)) return;
+    if (p < 1 || !confirm(`Shrink to ${nodeName(s.node + 1)}? Your hardware, cooling, research and workloads reset, and you gain ${p} photomask${p > 1 ? 's' : ''}.`)) return;
     G.shrink(s);
-    restart(`Retooled at ${nodeName(s.node)} with ${s.masks} photomasks`);
+    sfx.shrink();
+    scene?.flash('#9B7BFF');
+    restart(`Retooled at ${nodeName(s.node)} with ${G.totalMasks(s)} photomasks`);
   },
   exportSave: () => btoa(unescape(encodeURIComponent(G.serialize(s)))),
   importSave(str) {
@@ -130,13 +174,22 @@ const ui = new UI(s, {
   },
 });
 
+ui.setSound(sfx.muted, sfx.vol);
+let wasHot = false;
 const off = G.offline(s, Date.now());
 die.update(s.owned);
 hint.textContent = matchMedia('(pointer: coarse)').matches ? 'Tap the chip to execute instructions by hand.' : 'Click the chip to execute instructions by hand.';
 hint.hidden = s.clicks >= 12;
 ui.update(Date.now());
 ui.log(s.all > 0 ? `Fab online at ${nodeName(s.node)}` : 'Clean room ready. Execute by hand until you can afford a relay.');
-if (off.dt > 60 && off.v > 0) ui.toast('Welcome back', `Your fab computed ${fmt(off.v, 'FLOP')} in ${fmtTime(off.dt)}.`);
+if (s.migrated) {
+  delete s.migrated;
+  ui.toast('Thermals online', 'Hardware now sheds heat. Your fab was fitted with free cooling to match.');
+}
+if (off.dt > 60 && off.v > 0) {
+  const jobs = off.done.length ? ` and finished ${off.done.length} workload${off.done.length > 1 ? 's' : ''}` : '';
+  ui.toast('Welcome back', `Your fab computed ${fmt(off.v, 'FLOP')} in ${fmtTime(off.dt)}${jobs}.`);
+}
 
 $('execKey').addEventListener('click', () => die.keyPress());
 
@@ -161,24 +214,62 @@ let lastT = performance.now();
 function advance() {
   const t = performance.now(), dt = Math.max(0, Math.min((t - lastT) / 1000, 86400));
   lastT = t;
-  G.tick(s, dt, Date.now());
+  const done = G.tick(s, dt, Date.now());
+  if (done.length) finished(done);
   hand *= Math.exp(-dt / HAND_TAU);
   if (hand < 1e-6) hand = 0;
   return dt;
 }
+// Workload completions: one toast per workload, however many levels finished at once.
+function finished(done) {
+  const by = new Map();
+  for (const j of done) by.set(j, (by.get(j) || 0) + 1);
+  for (const [j, n] of by) {
+    const lv = s.jobs.level[j.id];
+    ui.toast(`${j.name} complete`, n > 1 ? `${n} runs finished. Now level ${lv}.` : `Level ${lv} reached. The next run is 4× larger.`, 'job');
+    ui.log(`${j.name} finished, now level ${lv}`);
+  }
+  if (!document.hidden) { sfx.job(); scene?.flash('#7FE3A8'); }
+}
+
+// Achievements, automation and thermal warnings run a few times a second, not every frame.
+function slowTick(now) {
+  for (const a of G.checkAchievements(s)) {
+    ui.toast('Achievement unlocked', `${a.name}. ${a.desc}.`, 'ach');
+    ui.log(`Achievement: ${a.name}`);
+    sfx.achievement();
+    scene?.flash('#F2C46B');
+  }
+  const bought = G.autoStep(s);
+  if (bought.length) {
+    if (bought.some(([k]) => k === 'gen')) die.update(s.owned);
+    for (const [, id] of bought) ui.flash(id);
+    const r = bought.find(([k]) => k === 'up');
+    if (r) ui.log(`Automation researched ${lower(UPGRADES.find(u => u.id === r[1]).name)}`);
+    sfx.auto();
+  }
+  const th = G.thermal(s), hot = th.throttle < 0.98;
+  if (hot && !wasHot) { sfx.warn(); ui.log(`Thermal limit reached. Throttling to ${Math.round(th.throttle * 100)}%. Add cooling or lower the clock.`); }
+  wasHot = hot;
+  die.load = th.load;
+  if (scene) scene.heat = th.load;
+  sfx.hum(G.totalRate(s, now), th.load);
+}
+
 const setTitle = () => { document.title = `${fmt(s.bank, 'FLOP')} | Substrate`; };
 
-let uiAcc = 0, titleAcc = 0;
+let uiAcc = 0, titleAcc = 0, slowAcc = 0;
 function loop() {
   const dt = advance(), now = Date.now(), anim = Math.min(dt, 0.05);
   if (s.nextAnomaly <= 0) {
-    if (!die.anomaly) { die.spawnAnomaly(); ui.log('Cosmic-ray strike on the chip. Click it before it decays.'); }
+    if (!die.anomaly) { die.spawnAnomaly(); sfx.raySpawn(); ui.log('Cosmic-ray strike on the chip. Click it before it decays.'); }
     s.nextAnomaly = G.anomalyInterval(s);
   }
   const rate = G.totalRate(s, now) + hand;
   die.frame(anim, rate);
   scene?.render(anim, rate);
   ui.readout(now, hand);
+  if ((slowAcc += dt) > 0.5) { slowAcc = 0; slowTick(now); }
   if ((uiAcc += dt) > 0.1) { uiAcc = 0; ui.update(now); }
   if ((titleAcc += dt) > 1) { titleAcc = 0; setTitle(); }
   requestAnimationFrame(loop);
@@ -195,5 +286,8 @@ try {
 } catch { /* workers unavailable: the title catches up when the tab is shown */ }
 
 setInterval(save, 10000);
-addEventListener('visibilitychange', () => { if (document.hidden) { setTitle(); save(); } });
+addEventListener('visibilitychange', () => {
+  sfx.pause(document.hidden);
+  if (document.hidden) { setTitle(); save(); }
+});
 addEventListener('pagehide', save);
