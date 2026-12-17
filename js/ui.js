@@ -1,4 +1,4 @@
-import { GENERATORS, UPGRADES, COOLERS, JOBS, PERKS, ACHIEVEMENTS, MASK_BASE, MASK_BONUS, ACH_BONUS, nodeName } from './data.js';
+import { GENERATORS, UPGRADES, COOLERS, JOBS, PERKS, ACHIEVEMENTS, THEOREMS, TESTS, AXIOM_BASE, AXIOM_BONUS, nodeName } from './data.js';
 import * as G from './game.js';
 import { fmt, fmtTime } from './format.js';
 
@@ -46,7 +46,7 @@ export class UI {
     this.select('gens');
   }
 
-  setState(s) { this.s = s; this.upKey = this.jobKey = this.perkKey = null; }
+  setState(s) { this.s = s; this.upKey = this.jobKey = this.perkKey = this.thmKey = this.testKey = null; }
 
   // Desktop shows one section per side panel; phones show one section in total.
   select(sec) {
@@ -78,6 +78,10 @@ export class UI {
     $('ups').addEventListener('click', e => { const b = e.target.closest('.up'); if (b) h.buyUp(b.dataset.id); });
     $('jobs').addEventListener('click', e => { const b = e.target.closest('.job-toggle'); if (b) h.toggleJob(b.dataset.id); });
     $('perks').addEventListener('click', e => { const b = e.target.closest('.perk'); if (b) h.buyPerk(b.dataset.id); });
+    $('theorems').addEventListener('click', e => { const b = e.target.closest('.perk'); if (b) h.buyTheorem(b.dataset.id); });
+    $('tests').addEventListener('click', e => { const b = e.target.closest('[data-test]'); if (b) h.test(b.dataset.test); });
+    $('paradigmBtn').addEventListener('click', () => h.paradigm());
+    $('autoShrink').addEventListener('change', e => h.setAuto('shrink', e.target.checked));
     $('alloc').addEventListener('input', e => h.setAlloc(+e.target.value));
     $('clock').addEventListener('input', e => h.setClock(+e.target.value));
     $('autoFab').addEventListener('change', e => h.setAuto('fab', e.target.checked));
@@ -117,19 +121,20 @@ export class UI {
     if (handTxt !== this.lastHand) { this.lastHand = handTxt; $('handRate').textContent = handTxt; }
   }
 
-  rowsUpdate(rows, owned, visible, info) {
-    const s = this.s;
+  rowsUpdate(kind, rows, owned, visible, info) {
+    const s = this.s, r0 = G.growthOf(s, kind);
     let mystery = null;
     rows.forEach((r, i) => {
       const { x } = r, n0 = owned[x.id];
       const vis = visible(x, i);
       r.li.hidden = !vis;
       if (!vis) { mystery ??= x; return; }
-      const n = this.amt === 'max' ? Math.max(1, G.maxAffordable(x.base, n0, s.bank)) : this.amt;
-      const cost = G.costOf(x.base, n0, n);
-      r.el.classList.toggle('cant', cost > s.bank);
-      r.bar.style.transform = `scaleX(${Math.min(1, s.bank / cost)})`;
-      r.cost.textContent = `×${n} for ${fmt(cost, 'FLOP')}`;
+      const n = this.amt === 'max' ? Math.max(1, G.maxAffordable(x.base, n0, s.bank, r0)) : this.amt;
+      const cost = G.costOf(x.base, n0, n, r0), lock = G.blocked(s, kind, x.id);
+      r.el.classList.toggle('cant', cost > s.bank || lock);
+      r.el.classList.toggle('locked', lock);
+      r.bar.style.transform = `scaleX(${lock ? 0 : Math.min(1, s.bank / cost)})`;
+      r.cost.textContent = lock ? 'Locked by stress test' : `×${n} for ${fmt(cost, 'FLOP')}`;
       r.prod.textContent = info(x, n0);
       r.owned.textContent = n0.toLocaleString();
     });
@@ -143,14 +148,14 @@ export class UI {
     $('jobRate').textContent = share ? `${pct(share)} to workloads` : '';
 
     {
-      const m = this.rowsUpdate(this.rows, s.owned, (g, i) => s.owned[g.id] > 0 || s.run >= g.base * 0.4 || i === 0, (g, n) => {
+      const m = this.rowsUpdate('gen', this.rows, s.owned, (g, i) => s.owned[g.id] > 0 || s.run >= g.base * 0.4 || i === 0, (g, n) => {
         const each = g.rate * G.genMult(s, g) * gm * th.factor, heat = g.heat * s.clock ** 2;
         return n ? `${fmt(each * n, 'FLOP/s')} · ${fmt(heat * n, 'W')}` : `+${fmt(each, 'FLOP/s')} · ${fmt(heat, 'W')} each`;
       });
       $('mystery').hidden = !m;
       if (m) $('mystery').textContent = `Undiscovered architecture. Reveals after ${fmt(m.base * 0.4, 'FLOP')} computed this run.`;
       const cm = G.coolMult(s);
-      const k = this.rowsUpdate(this.coolRows, s.cooled, (x, i) => G.coolerVisible(s, x, i), (x, n) =>
+      const k = this.rowsUpdate('cool', this.coolRows, s.cooled, (x, i) => G.coolerVisible(s, x, i), (x, n) =>
         n ? `Removes ${fmt(x.cool * cm * n, 'W')}` : `Removes ${fmt(x.cool * cm, 'W')} each`);
       $('coolMystery').hidden = !k;
       if (k) $('coolMystery').textContent = `Undiscovered cooling. Reveals after ${fmt(k.base * 0.3, 'FLOP')} computed this run.`;
@@ -158,16 +163,17 @@ export class UI {
 
     // Research
     const avail = UPGRADES.filter(u => G.upVisible(s, u)).sort((a, b) => a.cost - b.cost);
-    const key = avail.map(u => u.id).join();
+    const frozen = G.blocked(s, 'up');
+    const key = avail.map(u => u.id).join() + frozen + G.passed(s, 'frozen');
     if (key !== this.upKey) {
       this.upKey = key;
-      $('ups').innerHTML = avail.length
-        ? avail.map(u => `<li><button class="up k-${u.kind}" data-id="${u.id}"><span class="up-top"><span>${u.name}</span><span class="up-cost">${fmt(u.cost, 'FLOP')}</span></span><span class="up-desc">${u.desc}</span></button></li>`).join('')
-        : '<li class="empty">New research appears as your fab grows.</li>';
+      $('ups').innerHTML = (frozen ? '<li class="empty">Research is frozen until you pass or abandon this stress test.</li>' : '') + (avail.length
+        ? avail.map(u => `<li><button class="up k-${u.kind}" data-id="${u.id}"><span class="up-top"><span>${u.name}</span><span class="up-cost">${fmt(G.upCost(s, u), 'FLOP')}</span></span><span class="up-desc">${u.desc}</span></button></li>`).join('')
+        : '<li class="empty">New research appears as your fab grows.</li>');
       this.upEls = [...$('ups').querySelectorAll('.up')].map(el => [el, UP[el.dataset.id]]);
     }
     let ready = 0;
-    for (const [el, u] of this.upEls) { const can = s.bank >= u.cost; el.classList.toggle('can', can); ready += can; }
+    for (const [el, u] of this.upEls) { const can = !frozen && s.bank >= G.upCost(s, u); el.classList.toggle('can', can); ready += can; }
     $('researched').textContent = s.ups.length ? `${s.ups.length} of ${UPGRADES.length} researched` : '';
 
     // Workloads
@@ -201,16 +207,16 @@ export class UI {
     $('allocOut').textContent = pct(s.jobs.alloc);
     const slots = G.jobSlots(s);
     $('slots').textContent = `${slots} workload slot${slots > 1 ? 's' : ''}. ${s.jobs.active.length ? `${pct(share)} of output goes to workloads.` : 'Nothing running, so all output goes to your bank.'}`;
-    const idle = vis.length > 0 && s.jobs.active.length < Math.min(slots, vis.length);
+    const idle = !G.inTest(s, 'airgap') && vis.length > 0 && s.jobs.active.length < Math.min(slots, vis.length);
 
     // Photomasks, perks, automation
     const p = G.pendingMasks(s), free = G.freeMasks(s), total = G.totalMasks(s);
     $('masks').textContent = `${total} (${free} unspent)`;
-    $('maskBonus').textContent = `+${pct(free * MASK_BONUS)}`;
+    $('maskBonus').textContent = `+${pct(free * G.maskBonus(s))}`;
     $('pending').textContent = p;
     $('shrinkBtn').disabled = p < 1;
     $('shrinkBtn').textContent = `Shrink to ${nodeName(s.node + 1)}`;
-    $('shrinkNote').textContent = `Next photomask at ${fmt(MASK_BASE * (G.masksFor(s.all) + 1) ** 3, 'FLOP')} computed in total.`;
+    $('shrinkNote').textContent = `Next photomask at ${fmt(G.nextMaskAt(s), 'FLOP')} computed in total.`;
     const pkey = s.perks.join() + '|' + free;
     if (pkey !== this.perkKey) {
       this.perkKey = pkey;
@@ -221,10 +227,12 @@ export class UI {
           <span class="up-desc">${k.desc}</span></button></li>`;
       }).join('');
     }
-    const af = s.perks.includes('autofab'), ar = s.perks.includes('autores');
-    $('autos').hidden = !af && !ar;
-    $('autoFabRow').hidden = !af; $('autoResRow').hidden = !ar;
-    $('autoFab').checked = s.auto.fab; $('autoRes').checked = s.auto.res;
+    const af = s.perks.includes('autofab'), ar = s.perks.includes('autores'), as = G.hasThm(s, 'halting');
+    $('autos').hidden = !af && !ar && !as;
+    $('autoFabRow').hidden = !af; $('autoResRow').hidden = !ar; $('autoShrinkRow').hidden = !as;
+    $('autoFab').checked = s.auto.fab; $('autoRes').checked = s.auto.res; $('autoShrink').checked = s.auto.shrink;
+
+    const theory = this.theory(now);
     const perkReady = PERKS.some(k => !s.perks.includes(k.id) && free >= k.cost);
 
     // Thermals
@@ -236,22 +244,78 @@ export class UI {
     const state = th.throttle < 1 ? `Throttled to ${pct(th.throttle)}` : load > 0.85 ? 'Running warm' : 'Nominal';
     $('thState').textContent = state;
     $('thermal').dataset.state = th.throttle < 1 ? 'hot' : load > 0.85 ? 'warm' : 'ok';
+    $('clock').max = G.clockMax(s);
     if (document.activeElement !== $('clock')) $('clock').value = s.clock;
     $('clockOut').textContent = `${s.clock.toFixed(2)}×`;
-    const coolBuyable = COOLERS.some((k, i) => G.coolerVisible(s, k, i) && G.costOf(k.base, s.cooled[k.id]) <= s.bank);
+    const coolBuyable = !G.blocked(s, 'cool') && COOLERS.some((k, i) => G.coolerVisible(s, k, i) && G.costOf(k.base, s.cooled[k.id]) <= s.bank);
 
     this.badge('res', ready || '');
     this.badge('jobs', idle ? '!' : '');
     this.badge('masks', p >= 1 ? `+${p}` : perkReady ? '!' : '');
     this.badge('cool', th.throttle < 1 && coolBuyable ? '!' : '');
+    this.badge('theory', theory);
     $('achCount').textContent = `${s.ach.length}/${ACHIEVEMENTS.length}`;
 
-    const bk = s.buffs.filter(b => b.until > now).map(b => `<span class="buff">${b.name} ×${b.mult}, ${Math.ceil((b.until - now) / 1000)}s</span>`).join('');
+    const t = TESTS.find(x => x.id === s.test);
+    const bk = (t ? `<span class="buff test">Stress test: ${t.name}, ${pct(Math.min(1, s.run / t.goal))} of goal</span>` : '')
+      + s.buffs.filter(b => b.until > now).map(b => `<span class="buff">${b.name} ×${b.mult}, ${Math.ceil((b.until - now) / 1000)}s</span>`).join('');
     if (bk !== this.lastBuffs) { this.lastBuffs = bk; $('buffs').innerHTML = bk; }
   }
 
+  // Paradigm shift, theorems and stress tests. Returns the tab's badge text.
+  theory() {
+    const s = this.s, open = G.theoryOpen(s);
+    for (const el of document.querySelectorAll('[data-sec="theory"]:not(.sec)')) el.hidden = !open;
+    if (!open) { if (this.right === 'theory') this.select('res'); return ''; }
+    const p = G.pendingAxioms(s), free = G.freeAxioms(s);
+    $('axioms').textContent = `${s.axioms} (${free} unspent)`;
+    $('axBonus').textContent = `+${pct(s.axioms * AXIOM_BONUS)}`;
+    $('axPending').textContent = p;
+    $('paradigmBtn').disabled = p < 1;
+    $('paradigmNote').textContent = p < 1
+      ? `The first axiom needs ${fmt(AXIOM_BASE, 'FLOP')} computed in this paradigm. You are at ${fmt(s.all, 'FLOP')}.`
+      : `Next axiom at ${fmt(G.nextAxiomAt(s), 'FLOP')} computed in this paradigm.`;
+    const tkey = s.theorems.join() + '|' + free;
+    if (tkey !== this.thmKey) {
+      this.thmKey = tkey;
+      $('theorems').innerHTML = THEOREMS.map(t => {
+        const own = s.theorems.includes(t.id), can = !own && free >= t.cost;
+        return `<li><button class="perk thm${own ? ' own' : can ? ' can' : ''}" data-id="${t.id}"${own ? ' aria-disabled="true"' : ''}>
+          <span class="up-top"><span>${t.name}</span><span class="perk-cost">${own ? 'Proven' : `${t.cost} axiom${t.cost > 1 ? 's' : ''}`}</span></span>
+          <span class="up-desc">${t.desc}</span></button></li>`;
+      }).join('');
+    }
+    const testsOpen = G.testsOpen(s);
+    $('testIntro').textContent = testsOpen
+      ? 'Restart the run under a hard constraint. Reach the goal in that run to pass, lift the constraint and earn a permanent reward. If photomasks are waiting, starting a test shrinks first.'
+      : `Stress tests open at the ${nodeName(5)} node.`;
+    const skey = testsOpen + '|' + s.tests.join() + '|' + s.test;
+    if (skey !== this.testKey) {
+      this.testKey = skey;
+      $('tests').innerHTML = testsOpen ? TESTS.map(t => {
+        const done = s.tests.includes(t.id), on = s.test === t.id;
+        const action = done ? '<span class="test-pass">Passed</span>'
+          : on ? `<button class="job-toggle" data-test="abandon" aria-pressed="true">Abandon</button>`
+          : `<button class="job-toggle" data-test="${t.id}"${s.test ? ' disabled' : ''}>Start</button>`;
+        return `<li class="job test${on ? ' on' : ''}${done ? ' done' : ''}">
+          <div class="job-top"><span class="job-name">${t.name}</span><span class="job-lvl">Goal ${fmt(t.goal, 'FLOP')}</span></div>
+          <p class="job-blurb">${t.desc}</p>
+          <p class="job-reward">Reward: ${t.reward}.</p>
+          ${on ? '<div class="job-bar"><span id="testBar"></span></div>' : ''}
+          ${action}
+        </li>`;
+      }).join('') : '';
+    }
+    const t = TESTS.find(x => x.id === s.test);
+    if (t && $('testBar')) $('testBar').style.transform = `scaleX(${Math.min(1, s.run / t.goal)})`;
+    const thmReady = THEOREMS.some(x => !s.theorems.includes(x.id) && free >= x.cost);
+    return p >= 1 ? `+${p}` : thmReady ? '!' : '';
+  }
+
   badge(k, v) {
-    for (const el of document.querySelectorAll(`[data-badge="${k}"]`)) if (el.textContent !== String(v)) el.textContent = v;
+    // Keep badges to a few characters: 17147 becomes 17k.
+    v = String(v).replace(/\d{4,}/, d => (d.length > 6 ? `${d.slice(0, d.length - 6)}M` : `${d.slice(0, d.length - 3)}k`));
+    for (const el of document.querySelectorAll(`[data-badge="${k}"]`)) if (el.textContent !== v) el.textContent = v;
   }
 
   fillStats() {
@@ -267,9 +331,13 @@ export class UI {
       ['Workloads completed', s.jobsDone.toLocaleString()],
       ['Cosmic rays collected', s.rays.toLocaleString()],
       ['Time this run', fmtTime((now - s.runStart) / 1000)],
+      ['Computed ever', fmt(s.ever, 'FLOP')],
       ['Process node', nodeName(s.node)],
       ['Photomasks', `${G.totalMasks(s)} (${G.freeMasks(s)} unspent)`],
-      ['Achievements', `${s.ach.length} of ${ACHIEVEMENTS.length} (+${pct(s.ach.length * ACH_BONUS)})`],
+      ['Paradigm shifts', s.paradigms.toLocaleString()],
+      ['Axioms', `${s.axioms} (${G.freeAxioms(s)} unspent)`],
+      ['Stress tests passed', `${s.tests.length} of ${TESTS.length}`],
+      ['Achievements', `${s.ach.length} of ${ACHIEVEMENTS.length} (+${pct(s.ach.length * G.achBonus(s))})`],
     ];
     $('statList').innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
     $('saveText').value = '';
@@ -277,7 +345,7 @@ export class UI {
 
   fillAch() {
     const s = this.s;
-    $('achSum').textContent = `${s.ach.length} of ${ACHIEVEMENTS.length} · +${pct(s.ach.length * ACH_BONUS)} output`;
+    $('achSum').textContent = `${s.ach.length} of ${ACHIEVEMENTS.length} · +${pct(s.ach.length * G.achBonus(s))} output`;
     $('achGrid').innerHTML = ACHIEVEMENTS.map(a => {
       const got = s.ach.includes(a.id);
       return `<li class="ach-item${got ? ' got' : ''}"><span class="ach-gem" aria-hidden="true"></span><span class="ach-text"><b>${a.name}</b><span>${a.desc}</span></span><span class="sr">${got ? 'Unlocked' : 'Locked'}</span></li>`;

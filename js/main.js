@@ -2,7 +2,7 @@ import { Die } from './die.js';
 import { UI } from './ui.js';
 import { Sound } from './audio.js';
 import * as G from './game.js';
-import { GENERATORS, UPGRADES, COOLERS, PERKS, nodeName, lower } from './data.js';
+import { GENERATORS, UPGRADES, COOLERS, PERKS, THEOREMS, TESTS, nodeName, lower } from './data.js';
 import { fmt, fmtTime } from './format.js';
 
 const gridFor = node => Math.min(36 + node * 4, 72);
@@ -95,9 +95,9 @@ function restart(msg) {
   ui.log(msg);
 }
 
-function buyRow(list, buy, owned, sound, id, amt) {
+function buyRow(kind, list, buy, owned, sound, id, amt) {
   const i = list.findIndex(x => x.id === id), x = list[i], n0 = owned()[id];
-  const n = amt === 'max' ? G.maxAffordable(x.base, n0, s.bank) : amt;
+  const n = amt === 'max' ? G.maxAffordable(x.base, n0, s.bank, G.growthOf(s, kind)) : amt;
   if (!buy(s, id, n)) { sfx.denied(); return null; }
   sound(i);
   ui.flash(id);
@@ -107,14 +107,14 @@ function buyRow(list, buy, owned, sound, id, amt) {
 
 const ui = new UI(s, {
   buyGen(id, amt) {
-    const r = buyRow(GENERATORS, G.buyGen, () => s.owned, i => sfx.buy(i), id, amt);
+    const r = buyRow('gen', GENERATORS, G.buyGen, () => s.owned, i => sfx.buy(i), id, amt);
     if (!r) return;
     if (r.first) ui.log(`First ${lower(r.x.name)} fabricated`);
     die.update(s.owned);
     scene?.flash(r.x.color);
   },
   buyCooler(id, amt) {
-    const r = buyRow(COOLERS, G.buyCooler, () => s.cooled, () => sfx.cooler(), id, amt);
+    const r = buyRow('cool', COOLERS, G.buyCooler, () => s.cooled, () => sfx.cooler(), id, amt);
     if (!r) return;
     if (r.first) ui.log(`First ${lower(r.x.name)} installed`);
     scene?.flash('#8FC8FF');
@@ -133,6 +133,38 @@ const ui = new UI(s, {
     ui.log(`Perk installed: ${lower(p.name)}`);
     scene?.flash('#9B7BFF');
     ui.update(Date.now());
+  },
+  buyTheorem(id) {
+    const t = THEOREMS.find(x => x.id === id);
+    if (!G.buyTheorem(s, id)) { if (!s.theorems.includes(id)) sfx.denied(); return; }
+    sfx.perk();
+    ui.log(`Theorem proven: ${t.name}`);
+    scene?.flash('#B8F3FF');
+    ui.update(Date.now());
+  },
+  test(id) {
+    if (id === 'abandon') {
+      if (!confirm('Abandon this stress test? The constraint lifts and the run carries on, but you earn no reward.')) return;
+      G.abandonTest(s);
+      sfx.ui();
+      ui.log('Stress test abandoned');
+      ui.update(Date.now());
+      return;
+    }
+    const t = TESTS.find(x => x.id === id), p = G.pendingMasks(s);
+    const reset = p > 0 ? `You shrink to ${nodeName(s.node + 1)} first and gain ${p} photomask${p > 1 ? 's' : ''}.` : 'Your current run restarts at this node.';
+    if (!confirm(`Start the ${t.name} stress test? ${t.desc} ${reset}`)) return;
+    if (!G.startTest(s, id)) return;
+    sfx.warn();
+    restart(`Stress test started: ${t.name}. Reach ${fmt(t.goal, 'FLOP')} this run.`);
+  },
+  paradigm() {
+    const p = G.pendingAxioms(s);
+    if (p < 1 || !confirm(`Shift paradigm? Everything resets, photomasks, perks and process nodes included, and you gain ${p} axiom${p > 1 ? 's' : ''}.`)) return;
+    G.paradigm(s);
+    sfx.paradigm();
+    scene?.flash('#FFFFFF');
+    restart(`Paradigm shift. Back to ${nodeName(s.node)} with ${s.axioms} axiom${s.axioms > 1 ? 's' : ''}.`);
   },
   toggleJob(id) {
     G.toggleJob(s, id);
@@ -240,8 +272,19 @@ function slowTick(now) {
     sfx.achievement();
     scene?.flash('#F2C46B');
   }
+  const t = G.checkTest(s);
+  if (t) {
+    ui.toast('Stress test passed', `${t.name}. ${t.reward}, for good.`, 'ach');
+    ui.log(`Stress test passed: ${t.name}`);
+    sfx.achievement();
+    scene?.flash('#A0FFCF');
+  }
   const bought = G.autoStep(s);
-  if (bought.length) {
+  if (bought[0]?.[0] === 'shrink') {
+    sfx.shrink();
+    scene?.flash('#9B7BFF');
+    restart(`Auto-shrink to ${nodeName(s.node)} with ${G.totalMasks(s)} photomasks`);
+  } else if (bought.length) {
     if (bought.some(([k]) => k === 'gen')) die.update(s.owned);
     for (const [, id] of bought) ui.flash(id);
     const r = bought.find(([k]) => k === 'up');
@@ -261,7 +304,7 @@ const setTitle = () => { document.title = `${fmt(s.bank, 'FLOP')} | Substrate`; 
 let uiAcc = 0, titleAcc = 0, slowAcc = 0;
 function loop() {
   const dt = advance(), now = Date.now(), anim = Math.min(dt, 0.05);
-  if (s.nextAnomaly <= 0) {
+  if (s.nextAnomaly <= 0 && !G.inTest(s, 'airgap')) {
     if (!die.anomaly) { die.spawnAnomaly(); sfx.raySpawn(); ui.log('Cosmic-ray strike on the chip. Click it before it decays.'); }
     s.nextAnomaly = G.anomalyInterval(s);
   }

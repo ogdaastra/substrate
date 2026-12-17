@@ -1,6 +1,6 @@
 # Substrate
 
-An incremental game about fabricating ever stranger computers, from clacking relay logic up to Matrioshka brains and Bekenstein-bound engines.
+An incremental game about fabricating ever stranger computers, from clacking relay logic up to Matrioshka brains, closed-timelike-curve cores and the Omega point.
 
 The centrepiece is a procedurally generated chip rendered in WebGL: a packaged die with gold bond wires, floating in front of the wafer it was cut from, with bloom and a vortex of data streaming into it. Every architecture you fabricate lights up its own region of the floor plan, and data pulses race along the copper buses faster as your output grows. Browsers without WebGL get a flat 2D version of the same die.
 
@@ -21,14 +21,16 @@ Every push to `main` deploys to Azure Static Web Apps through the workflow in `.
 ## How it works
 
 - **Execute** by clicking the chip, or Tab to the hidden execute button and press Enter. Steady clicking counts toward your FLOP/s.
-- **Compute**: fabricate 12 tiers of hardware. Each tier produces FLOP/s and sheds heat.
-- **Cooling**: 8 tiers of cooling, from heatsinks to an event-horizon heat sink. Above 100% thermal load the fab throttles.
+- **Compute**: fabricate 16 tiers of hardware. Each tier produces FLOP/s and sheds heat.
+- **Cooling**: 10 tiers of cooling, from heatsinks to a cosmic-expansion sink. Above 100% thermal load the fab throttles.
 - **Clock**: overclock up to 2×. Output scales with the clock, heat with its square, so the best clock depends on your cooling.
 - **Research**: per-tier upgrades, global multipliers, heat and cooling tech, click boosts and cross-tier synergies.
-- **Workloads**: give a share of compute to protein folding, climate models, model training, cryptanalysis or a cosmological simulation. Each completion pays a lasting reward, and the next run is 4× larger.
+- **Workloads**: give a share of compute to seven workloads, from protein folding to whole-brain emulation and a theory of everything. Each completion pays a lasting reward, and the next run is 4× larger.
 - **Cosmic-ray strikes** appear on the die now and then. Click one for a temporary boost or a windfall.
 - **Node shrink** resets the run for photomasks. Unspent masks add 10% output each, or spend them on perks such as automation, a seeded fab or a second workload slot.
-- **Achievements**: 53 of them, each adding 1% output for good.
+- **Stress tests** open at the 32 nm node: six constrained runs (no cooling, no research, a thermal wall, four kinds of hardware, an air gap, leaky memory). Passing one pays a permanent reward.
+- **Paradigm shift** is the second prestige layer, from 1 YFLOP in one paradigm. It resets photomasks, perks and nodes for axioms. Each axiom adds 50% output, and axioms buy theorems: cheaper hardware, a 3× clock, auto-shrink, double photomask gain and more.
+- **Achievements**: 75 of them, each adding 1% output for good.
 - **Sound** is synthesised live with the Web Audio API. Mute it in the header, set the volume in the stats dialog.
 - Progress autosaves to localStorage every 10 seconds, with offline earnings up to 24 hours. Export and import from the stats dialog.
 

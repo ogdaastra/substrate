@@ -39,6 +39,20 @@ function glyph(x, p, cx, cy, r, k) {
     case 'shells':
       x.strokeRect(cx - r, cy - r, 2 * r, 2 * r); x.strokeRect(cx - r * 0.55, cy - r * 0.55, r * 1.1, r * 1.1);
       x.fillRect(cx - r * 0.18, cy - r * 0.18, r * 0.36, r * 0.36); return;
+    case 'loop': // a figure of eight: a closed timelike curve
+      x.moveTo(cx, cy);
+      x.bezierCurveTo(cx + r * 0.6, cy - r * 0.9, cx + r * 1.1, cy + r * 0.6, cx, cy);
+      x.bezierCurveTo(cx - r * 0.6, cy + r * 0.9, cx - r * 1.1, cy - r * 0.6, cx, cy); break;
+    case 'bubbles':
+      x.arc(cx - r * 0.35, cy - r * 0.3, r * 0.45, 0, 7);
+      x.moveTo(cx + r * 0.75, cy + r * 0.35); x.arc(cx + r * 0.45, cy + r * 0.35, r * 0.3, 0, 7);
+      x.moveTo(cx - r * 0.1, cy + r * 0.7); x.arc(cx - r * 0.3, cy + r * 0.7, r * 0.2, 0, 7); break;
+    case 'spiral':
+      for (let i = 0; i <= 24; i++) { const a = i * 0.5 + k, d = r * (0.1 + i / 24 * 0.85); x.lineTo(cx + Math.cos(a) * d, cy + Math.sin(a) * d); }
+      break;
+    case 'star':
+      for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, d = i % 2 ? r * 0.38 : r * 0.95; x.lineTo(cx + Math.cos(a) * d, cy + Math.sin(a) * d); }
+      x.closePath(); x.fill(); return;
     default: x.arc(cx, cy, r * 0.5, 0, 7); x.fill(); x.beginPath(); x.arc(cx, cy, r * 0.95, 0, 7);
   }
   x.stroke();
