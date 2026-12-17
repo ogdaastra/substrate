@@ -1,4 +1,4 @@
-import { GENERATORS, UPGRADES, COOLERS, JOBS, PERKS, ACHIEVEMENTS, THEOREMS, TESTS, AXIOM_BASE, AXIOM_BONUS, nodeName } from './data.js';
+import { GENERATORS, UPGRADES, COOLERS, JOBS, PERKS, ACHIEVEMENTS, THEOREMS, TESTS, AXIOM_BASE, AXIOM_BONUS, RANK_BONUS, MOMENTUM_BONUS, OVERDRIVE, COMBO_STEP, COMBO_CAP, xpNeed, rankTitle, nodeName } from './data.js';
 import * as G from './game.js';
 import { fmt, fmtTime } from './format.js';
 
@@ -6,6 +6,7 @@ const $ = id => document.getElementById(id);
 const UP = Object.fromEntries(UPGRADES.map(u => [u.id, u]));
 const LEFT = ['gens', 'cool'];
 const pct = x => `${Math.round(x * 100)}%`;
+const set = (id, v) => { const el = $(id); if (el.textContent !== v) el.textContent = v; };
 
 const REWARD = {
   mult: (j, lv) => `All output +${pct(j.amount)} per completion. Now +${pct(j.amount * lv)}.`,
@@ -36,7 +37,7 @@ const COOL_COLORS = ['#9FB4FF', '#7FC8FF', '#5EE0D6', '#62C9F0', '#8AA8FF', '#B3
 export class UI {
   constructor(state, hooks) {
     this.s = state; this.h = hooks; this.amt = 1; this.upKey = null; this.upEls = []; this.jobKey = null; this.perkKey = null;
-    this.left = 'gens'; this.right = 'res';
+    this.left = 'gens'; this.right = 'res'; this.splashes = []; this.splashOn = false;
     $('gens').innerHTML = GENERATORS.map((g, i) => rowHTML('', g, i, g.color)).join('') + '<li class="mystery" id="mystery"></li>';
     $('coolers').innerHTML = COOLERS.map((k, i) => rowHTML('cooler', k, i, COOL_COLORS[i])).join('') + '<li class="mystery" id="coolMystery"></li>';
     this.rows = rowRefs('#gens .gen', GENERATORS);
@@ -94,6 +95,7 @@ export class UI {
     $('exportBtn').addEventListener('click', () => { $('saveText').value = h.exportSave(); $('saveText').select(); });
     $('importBtn').addEventListener('click', () => h.importSave($('saveText').value.trim()));
     $('resetBtn').addEventListener('click', () => h.reset());
+    $('dirSkip').addEventListener('click', () => h.skipDir());
   }
 
   setSound(muted, vol) {
@@ -148,7 +150,7 @@ export class UI {
     $('jobRate').textContent = share ? `${pct(share)} to workloads` : '';
 
     {
-      const m = this.rowsUpdate('gen', this.rows, s.owned, (g, i) => s.owned[g.id] > 0 || s.run >= g.base * 0.4 || i === 0, (g, n) => {
+      const m = this.rowsUpdate('gen', this.rows, s.owned, (g, i) => G.genVisible(s, g, i), (g, n) => {
         const each = g.rate * G.genMult(s, g) * gm * th.factor, heat = g.heat * s.clock ** 2;
         return n ? `${fmt(each * n, 'FLOP/s')} · ${fmt(heat * n, 'W')}` : `+${fmt(each, 'FLOP/s')} · ${fmt(heat, 'W')} each`;
       });
@@ -258,8 +260,83 @@ export class UI {
 
     const t = TESTS.find(x => x.id === s.test);
     const bk = (t ? `<span class="buff test">Stress test: ${t.name}, ${pct(Math.min(1, s.run / t.goal))} of goal</span>` : '')
-      + s.buffs.filter(b => b.until > now).map(b => `<span class="buff">${b.name} ×${b.mult}, ${Math.ceil((b.until - now) / 1000)}s</span>`).join('');
+      + s.buffs.filter(b => b.until > now && !b.hide).map(b => `<span class="buff${b.od ? ' od' : ''}">${b.name} ×${b.mult}, ${Math.ceil((b.until - now) / 1000)}s</span>`).join('');
     if (bk !== this.lastBuffs) { this.lastBuffs = bk; $('buffs').innerHTML = bk; }
+    this.engage(now);
+  }
+
+  // Rank, directive and momentum HUD.
+  engage(now) {
+    const s = this.s, need = xpNeed(s.rank);
+    set('rankNum', `Rank ${s.rank}`);
+    set('rankTitle', rankTitle(s.rank));
+    $('xpFill').style.transform = `scaleX(${Math.min(1, s.xp / need)})`;
+    $('rank').title = `Engineer rank ${s.rank}: +${pct(s.rank * RANK_BONUS)} output. ${Math.floor(s.xp)} of ${need} XP to the next rank.`;
+
+    const d = s.dir;
+    $('dir').hidden = !d;
+    if (d) {
+      set('dirText', d.text);
+      set('dirNum', G.dirCount(s, d, now));
+      $('dirFill').style.transform = `scaleX(${G.dirProgress(s, d, now)})`;
+      const left = 5 - (s.streak % 5);
+      set('dirStreak', s.streak ? `Streak ${s.streak} · ${left === 1 ? 'next one fires overdrive' : `${left} to overdrive`}` : '5 in a row fires overdrive');
+      set('dirReward', `+${fmt(G.dirReward(s, d), 'FLOP')} · ${G.dirXP(s)} XP${s.streak ? ` · ×${G.streakMult(s).toFixed(2)} streak` : ''}`);
+    }
+
+    const od = G.overdriveLeft(s, now), mom = $('mom');
+    mom.classList.toggle('od', od > 0);
+    document.body.classList.toggle('overdrive', od > 0);
+    set('momLabel', od > 0 ? 'Overdrive' : 'Momentum');
+    $('momFill').style.transform = `scaleX(${od > 0 ? od / OVERDRIVE.secs : s.mo})`;
+    set('momVal', od > 0 ? `×${OVERDRIVE.mult} · ${Math.ceil(od)}s` : `×${(1 + MOMENTUM_BONUS * s.mo).toFixed(2)}`);
+  }
+
+  // Combo counter over the chip. It fades once the chain breaks.
+  combo(n, crit) {
+    const el = $('combo');
+    clearTimeout(this.comboT);
+    if (n < 3 && !crit) { el.classList.remove('on'); return; }
+    if (n >= 3) {
+      set('comboN', `×${n}`);
+      set('comboX', `combo +${pct(Math.min(n, COMBO_CAP) * COMBO_STEP)}`);
+    }
+    el.dataset.tier = n >= 50 ? 3 : n >= 25 ? 2 : n >= 10 ? 1 : 0;
+    el.classList.toggle('crit', !!crit);
+    el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop', 'on');
+    this.comboT = setTimeout(() => el.classList.remove('on'), 650);
+  }
+
+  // Big centre-stage announcements, one at a time.
+  splash(title, sub, kind = '', color = '') {
+    this.splashes.push([title, sub, kind, color]);
+    if (this.splashes.length > 3) this.splashes.shift();
+    if (!this.splashOn) this.nextSplash();
+  }
+
+  nextSplash() {
+    const el = $('splash'), next = this.splashes.shift();
+    if (!next) { this.splashOn = false; el.className = 'splash'; return; }
+    this.splashOn = true;
+    const [title, sub, kind, color] = next;
+    el.style.setProperty('--c', color || '#5EE0D6');
+    el.replaceChildren(Object.assign(document.createElement('b'), { textContent: title }), Object.assign(document.createElement('span'), { textContent: sub }));
+    el.className = `splash ${kind}`;
+    void el.offsetWidth;
+    el.classList.add('on');
+    setTimeout(() => this.nextSplash(), 2300);
+  }
+
+  // A completed directive: the card flashes and the payout rises off it.
+  dirDone(r) {
+    const el = $('dir');
+    el.classList.remove('done'); void el.offsetWidth; el.classList.add('done');
+    const b = el.getBoundingClientRect(), f = document.createElement('span');
+    f.className = 'float dir-float';
+    f.textContent = `+${fmt(r.reward, 'FLOP')}`;
+    f.style.left = `${b.left + b.width / 2}px`; f.style.top = `${b.top}px`;
+    f.addEventListener('animationend', () => f.remove());
+    $('floats').append(f);
   }
 
   // Paradigm shift, theorems and stress tests. Returns the tab's badge text.
@@ -330,6 +407,10 @@ export class UI {
       ['Heat and cooling', `${fmt(th.heat, 'W')} of ${fmt(th.cooling, 'W')}`],
       ['Workloads completed', s.jobsDone.toLocaleString()],
       ['Cosmic rays collected', s.rays.toLocaleString()],
+      ['Engineer rank', `${s.rank}, ${rankTitle(s.rank)} (+${pct(s.rank * RANK_BONUS)})`],
+      ['Directives completed', `${s.dirs.toLocaleString()} (best streak ${s.bestStreak})`],
+      ['Best combo and crits', `×${s.bestCombo} · ${s.crits.toLocaleString()} crits`],
+      ['Overdrives', s.overdrives.toLocaleString()],
       ['Time this run', fmtTime((now - s.runStart) / 1000)],
       ['Computed ever', fmt(s.ever, 'FLOP')],
       ['Process node', nodeName(s.node)],

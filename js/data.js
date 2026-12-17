@@ -155,7 +155,7 @@ export const TESTS = [
 
 const SCALES = [['Kilo', 1e3], ['Mega', 1e6], ['Giga', 1e9], ['Tera', 1e12], ['Peta', 1e15], ['Exa', 1e18], ['Zetta', 1e21], ['Yotta', 1e24], ['Ronna', 1e27], ['Quetta', 1e30]];
 // Lowercase a name's first word unless it is an acronym, such as CMOS.
-export const lower = n => /^[A-Z][a-z]/.test(n) ? n[0].toLowerCase() + n.slice(1) : n;
+export const lower = n => /^[A-Z][a-z]/.test(n) && !/^(Dyson|Matrioshka|Bekenstein|Malament)/.test(n) ? n[0].toLowerCase() + n.slice(1) : n;
 const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
 // Each achievement adds 1% to all output, for good. d holds derived values: { throttle, heat, cooling }.
 export const ACHIEVEMENTS = [
@@ -195,8 +195,28 @@ export const ACHIEVEMENTS = [
   { id: 'theorems.all', name: 'Formal system', desc: 'Prove every theorem', test: s => THEOREMS.every(t => s.theorems.includes(t.id)) },
   { id: 'test.1', name: 'Stress tested', desc: 'Pass a stress test', test: s => s.tests.length >= 1 },
   { id: 'test.all', name: 'Flight certified', desc: 'Pass every stress test', test: s => TESTS.every(t => s.tests.includes(t.id)) },
+  { id: 'combo.25', name: 'In the zone', desc: 'Reach a ×25 execution combo', test: s => s.bestCombo >= 25 },
+  { id: 'combo.50', name: 'Flow state', desc: 'Reach a ×50 execution combo', test: s => s.bestCombo >= 50 },
+  { id: 'crit.100', name: 'Critical path', desc: 'Land 100 critical executions', test: s => s.crits >= 100 },
+  { id: 'od.1', name: 'Overdrive', desc: 'Fill the momentum meter', test: s => s.overdrives >= 1 },
+  { id: 'od.25', name: 'Redline', desc: 'Hit overdrive 25 times', test: s => s.overdrives >= 25 },
+  { id: 'dir.10', name: 'Taking orders', desc: 'Complete 10 directives', test: s => s.dirs >= 10 },
+  { id: 'dir.100', name: 'Chain of command', desc: 'Complete 100 directives', test: s => s.dirs >= 100 },
+  { id: 'streak.10', name: 'Unbroken', desc: 'Build a 10-directive streak', test: s => s.bestStreak >= 10 },
+  { id: 'rank.10', name: 'Distinguished', desc: 'Reach engineer rank 10', test: s => s.rank >= 10 },
+  { id: 'nova', name: 'Supernova', desc: 'Catch a supernova ray', test: s => s.novas >= 1 },
 ];
 export const ACH_BONUS = 0.01;
+
+// Engineer rank: XP from directives, discoveries, achievements and prestige. Each rank adds output for good.
+export const RANK_BONUS = 0.02;
+export const xpNeed = rank => Math.floor(30 * (rank + 1) ** 1.4);
+const TITLES = ['Intern', 'Junior technician', 'Technician', 'Process engineer', 'Senior engineer', 'Staff engineer', 'Principal engineer',
+  'Distinguished engineer', 'Fab fellow', 'Chief architect', 'Director of silicon', 'Computronium sage', 'Substrate oracle', 'Demiurge'];
+export const rankTitle = rank => TITLES[Math.min(TITLES.length - 1, Math.floor(rank / 3))];
+// Momentum fills with play and empties when idle. Full momentum triggers overdrive.
+export const MOMENTUM_BONUS = 0.5, OVERDRIVE = { mult: 3, secs: 20 };
+export const COMBO_GAP = 450, COMBO_STEP = 0.04, COMBO_CAP = 50, CRIT_MULT = 8;
 
 const NODES = ['180 nm', '130 nm', '90 nm', '65 nm', '45 nm', '32 nm', '22 nm', '14 nm', '10 nm', '7 nm', '5 nm', '3 nm', '2 nm',
   '14 Å', '10 Å', '7 Å', '5 Å', '3 Å', '2 Å', '1 Å'];

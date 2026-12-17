@@ -99,11 +99,62 @@ export class Sound {
     this.humLp.frequency.setTargetAtTime(140 + 260 * size + 900 * Math.max(0, Math.min(1, load - 0.75)), t, 0.6);
   }
 
-  click() {
+  // Combos climb a pentatonic scale, so a long chain sounds like it is going somewhere.
+  click(combo = 0) {
     if (!this.ok('click', 0.025)) return;
     const j = (Math.random() - 0.5) * 120;
     this.tone({ f: 1900, f2: 950, type: 'triangle', d: 0.045, g: 0.09, detune: j });
     this.noise({ f: 6000, type: 'highpass', d: 0.025, g: 0.04 });
+    if (combo >= 3) this.tone({ f: note(5 + Math.min(Math.floor(combo / 3), 12)), type: 'sine', d: 0.09, g: 0.04, wet: 0.25 });
+  }
+
+  crit() {
+    if (!this.ok('crit', 0.06)) return;
+    this.tone({ f: 2637, f2: 3520, type: 'square', d: 0.06, g: 0.03 });
+    this.tone({ f: 1760, type: 'triangle', a: 0.002, d: 0.35, g: 0.08, wet: 0.5 });
+    this.noise({ f: 9000, type: 'highpass', d: 0.12, g: 0.05 });
+  }
+
+  overdrive() {
+    if (!this.ok('od', 1)) return;
+    this.noise({ f: 300, f2: 6000, q: 1.2, a: 0.45, d: 0.15, g: 0.09 });
+    this.tone({ f: 110, f2: 440, type: 'sawtooth', a: 0.45, d: 0.2, g: 0.05 });
+    [0, 7, 12, 19, 24].forEach((st, i) => this.tone({ f: 220 * 2 ** (st / 12), type: 'sawtooth', a: 0.01, d: 0.7, g: 0.035, at: 0.5 + i * 0.02, wet: 0.5 }));
+    this.tone({ f: 55, f2: 45, type: 'sine', a: 0.01, d: 0.9, g: 0.25, at: 0.5 });
+  }
+
+  directive(streak = 1) {
+    if (!this.ok('dir', 0.3)) return;
+    const r = Math.min(streak, 12);
+    [0, 2, 4].forEach((k, i) => this.tone({ f: note(8 + r + k), type: 'triangle', d: 0.16, g: 0.07, at: i * 0.06, wet: 0.4 }));
+    this.noise({ f: 4000, f2: 9000, q: 2, a: 0.01, d: 0.18, g: 0.03, at: 0.12 });
+  }
+
+  rankUp() {
+    if (!this.ok('rank', 1)) return;
+    [0, 4, 7, 12].forEach((st, i) => this.tone({ f: 262 * 2 ** (st / 12), type: 'square', d: 0.12, g: 0.03, at: i * 0.1 }));
+    [12, 16, 19, 24].forEach(st => this.tone({ f: 262 * 2 ** (st / 12), type: 'triangle', a: 0.02, d: 1.2, g: 0.05, at: 0.42, wet: 0.6 }));
+    this.tone({ f: 65, type: 'sine', a: 0.01, d: 0.8, g: 0.18, at: 0.42 });
+  }
+
+  milestone(record) {
+    if (!this.ok('mile', 1)) return;
+    const root = record ? 330 : 294;
+    [0, 7, 12, 16, 19].forEach((st, i) => this.tone({ f: root * 2 ** (st / 12), type: 'sine', a: 0.04, d: 1.1, g: 0.045, at: i * 0.05, wet: 0.7 }));
+    this.noise({ f: 2000, f2: 8000, q: 3, a: 0.2, d: 0.6, g: 0.03, wet: 0.4 });
+  }
+
+  discovery() {
+    if (!this.ok('disc', 1)) return;
+    [0, 3, 7, 10, 14, 17].forEach((st, i) => this.tone({ f: 196 * 2 ** (st / 12), type: 'triangle', a: 0.01, d: 1.4, g: 0.05, at: i * 0.07, wet: 0.8 }));
+    this.tone({ f: 49, f2: 98, type: 'sine', a: 0.3, d: 1.2, g: 0.15 });
+  }
+
+  supernova() {
+    if (!this.ok('nova', 1)) return;
+    this.tone({ f: 35, f2: 25, type: 'sine', a: 0.005, d: 2, g: 0.35 });
+    this.noise({ f: 120, f2: 9000, q: 0.6, a: 0.01, d: 1.6, g: 0.14, wet: 0.5 });
+    [0, 4, 7, 11, 14, 19, 23].forEach((st, i) => this.tone({ f: 262 * 2 ** (st / 12), type: 'triangle', a: 0.02, d: 1.5, g: 0.05, at: 0.1 + i * 0.05, wet: 0.8 }));
   }
 
   buy(tier) {

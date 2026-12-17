@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fmt, fmtTime } from '../js/format.js';
 import * as G from '../js/game.js';
-import { GENERATORS, UPGRADES, JOBS, ACHIEVEMENTS, TESTS, MASK_BASE, MASK_POW, AXIOM_BASE, AXIOM_POW, BASE_COOLING, nodeName } from '../js/data.js';
+import { GENERATORS, UPGRADES, JOBS, ACHIEVEMENTS, TESTS, MASK_BASE, MASK_POW, AXIOM_BASE, AXIOM_POW, BASE_COOLING, RANK_BONUS, OVERDRIVE, CRIT_MULT, xpNeed, nodeName } from '../js/data.js';
 
 const near = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b));
 const relay = GENERATORS[0].rate, cmos = GENERATORS[1].rate;
@@ -165,7 +165,8 @@ test('paradigm shift trades everything for axioms', () => {
   assert.equal(s.ever, 1e40);
   assert.deepEqual(s.ach, ['node.1']);
   assert.deepEqual(s.tests, ['leaky']);
-  assert.ok(near(G.globalMult(s, 0), (1 + 0.5 * 2) * 1.01));
+  assert.ok(s.rank > 0, 'a paradigm shift pays XP');
+  assert.ok(near(G.globalMult(s, Infinity), (1 + 0.5 * 2) * 1.01 * (1 + RANK_BONUS * s.rank)));
   assert.equal(G.paradigm(s), 0);
 });
 
@@ -223,4 +224,117 @@ test('halting oracle shrinks automatically when masks would double', () => {
   assert.deepEqual(G.autoStep(s), [['shrink']]);
   assert.equal(s.masks, 4);
   assert.equal(s.node, 1);
+});
+
+test('combos build on rapid clicks and crits multiply', () => {
+  const s = G.newState();
+  const a = G.click(s, 10000, 0.99);
+  assert.equal(a.combo, 1);
+  assert.ok(near(a.v, 1.04));
+  const b = G.click(s, 10300, 0.99);
+  assert.equal(b.combo, 2);
+  const c = G.click(s, 10600, 0);
+  assert.ok(c.crit);
+  assert.ok(near(c.v, 1.12 * CRIT_MULT));
+  assert.equal(s.crits, 1);
+  assert.equal(G.click(s, 12000, 0.99).combo, 1, 'a pause breaks the combo');
+  assert.equal(s.bestCombo, 3);
+  G.tick(s, 0.1, 13000);
+  assert.equal(s.combo, 0);
+});
+
+test('momentum boosts output, drains when idle and fires overdrive', () => {
+  const s = G.newState({ owned: { ...G.newState().owned, relay: 10 } });
+  const base = G.totalRate(s, Infinity);
+  G.pump(s, 0.5, 1000);
+  assert.ok(near(G.totalRate(s, 1000), base * 1.25));
+  G.tick(s, 1, 6000);
+  assert.ok(s.mo < 0.5, 'idle drains momentum');
+  assert.ok(G.pump(s, 1, 7000), 'full momentum fires overdrive');
+  assert.equal(s.mo, 0);
+  assert.equal(s.overdrives, 1);
+  assert.ok(near(G.totalRate(s, 7001), base * OVERDRIVE.mult));
+  assert.equal(G.pump(s, 1, 8000), false, 'no stacking while overdrive runs');
+  assert.ok(near(G.overdriveLeft(s, 17000), 10));
+  G.pump(s, 0.5, 8000);
+  G.tick(s, 5, 9000);
+  assert.equal(s.mo, 0, 'long gaps clear momentum');
+});
+
+test('directives pay out, build streaks and swap out when impossible', () => {
+  const s = G.newState({ bank: 1000 });
+  const rng = () => 0;
+  assert.equal(G.checkDirective(s, 0, rng), null);
+  assert.ok(s.dir, 'a directive appears');
+  s.dir = { kind: 'clicks', from: s.clicks, goal: 3, text: 'x' };
+  for (let i = 0; i < 3; i++) G.click(s, i * 1000, 0.99);
+  const bank = s.bank, d = G.checkDirective(s, 3000, rng);
+  assert.ok(d && d.reward > 0);
+  assert.ok(near(s.bank, bank + d.reward));
+  assert.equal(s.streak, 1);
+  assert.equal(s.dirs, 1);
+  assert.equal(s.xp, 10);
+  assert.notEqual(s.dir.kind, 'clicks', 'the next directive is a different kind');
+  s.dir = { kind: 'job', from: 0, text: 'x' };
+  G.checkDirective(s, 4000, rng);
+  assert.notEqual(s.dir.kind, 'job', 'no workload running, so it is replaced');
+  assert.equal(s.streak, 1, 'without losing the streak');
+  G.skipDirective(s, rng);
+  assert.equal(s.streak, 0);
+  for (const kind of Object.keys(G.DIRS)) {
+    const t = G.newState({ bank: 1e6, all: 1e6, run: 1e6, clicks: 100, owned: { ...G.newState().owned, relay: 50, cmos: 10 } });
+    for (let i = 0; i < 200 && t.dir?.kind !== kind; i++) t.dir = G.newDirective(t, Math.random);
+    if (t.dir.kind !== kind) continue;
+    const p = G.dirProgress(t, t.dir, 0);
+    assert.ok(p >= 0 && p <= 1, kind);
+    assert.equal(typeof G.dirCount(t, t.dir, 0), 'string');
+  }
+});
+
+test('every fifth directive in a row fires overdrive', () => {
+  const s = G.newState({ streak: 4, clicks: 1 });
+  s.dir = { kind: 'clicks', from: 0, goal: 1, text: 'x' };
+  const d = G.checkDirective(s, 1000, () => 0);
+  assert.ok(d.bonus && d.od);
+  assert.ok(G.overdriveLeft(s, 1000) > 0);
+});
+
+test('XP ranks up and the rank survives resets', () => {
+  const s = G.newState({ all: 2 ** MASK_POW * MASK_BASE });
+  assert.equal(G.gainXP(s, xpNeed(0) + xpNeed(1)), 2);
+  assert.equal(s.rank, 2);
+  assert.ok(near(G.globalMult(s, Infinity), 1 + 2 * RANK_BONUS));
+  s.dirs = 7; s.streak = 3;
+  G.shrink(s);
+  assert.ok(s.rank >= 2);
+  assert.equal(s.dirs, 7);
+  assert.equal(s.streak, 3);
+  assert.equal(s.dir, null, 'directives restart with the run');
+});
+
+test('discoveries and milestones fire once', () => {
+  const s = G.newState();
+  assert.equal(G.checkDiscovery(s), null);
+  s.run = GENERATORS[2].base;
+  assert.equal(G.checkDiscovery(s).id, GENERATORS[2].id);
+  assert.equal(s.disc, 2);
+  assert.equal(G.checkDiscovery(s), null);
+  s.owned.relay = 5000; s.cooled.fins = 1e5;
+  const m = G.checkMilestone(s);
+  assert.ok(m.record && m.v === 1000);
+  assert.equal(G.checkMilestone(s), null);
+  const raw = JSON.parse(G.serialize(s));
+  delete raw.disc; delete raw.peak; delete raw.best;
+  const t = G.deserialize(JSON.stringify(raw));
+  assert.equal(t.disc, 2, 'old saves start with what they can already see');
+  assert.equal(G.checkMilestone(t), null);
+});
+
+test('supernova rays stack a surge with overdrive', () => {
+  const s = G.newState();
+  const r = G.collectAnomaly(s, 1000, 0.05);
+  assert.ok(r.nova);
+  assert.equal(s.novas, 1);
+  assert.ok(G.overdriveLeft(s, 1000) > 0);
+  assert.ok(near(G.globalMult(s, 2000) / G.globalMult(s, Infinity), 12 * OVERDRIVE.mult));
 });
