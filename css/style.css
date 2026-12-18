@@ -177,12 +177,15 @@ h2 { font: 600 19px var(--display); }
 .gen-name { display: block; font: 600 15px/1.25 var(--display); }
 .gen-blurb { display: block; color: var(--dim); font-size: 13px; line-height: 1.4; margin-top: 3px; }
 .gen-meta {
-  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; margin-top: 8px;
+  /* Price and output always sit on their own lines, so a row never reflows as the numbers grow. */
+  display: grid; gap: 2px; margin-top: 8px;
   font: 500 13px var(--display); font-variant-numeric: tabular-nums;
 }
-.gen-cost { color: var(--copper); white-space: nowrap; }
-.gen-prod { color: var(--dim); text-align: right; white-space: nowrap; margin-left: auto; }
+.gen-cost { color: var(--copper); }
+.gen-prod { color: var(--dim); }
+.gen-cost, .gen-prod { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gen-owned {
+  min-width: 2.9em; text-align: right;
   font: 600 28px/1 var(--display); font-variant-numeric: tabular-nums; color: var(--c); padding-top: 3px;
   text-shadow: 0 0 18px color-mix(in srgb, var(--c) 60%, transparent);
 }
@@ -466,9 +469,13 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border: 0; bo
 .log span:nth-child(n + 3) { opacity: 0.55; }
 
 /* Toasts */
-.toasts { position: fixed; left: 50%; top: 128px; translate: -50% 0; display: grid; gap: 8px; z-index: 10; pointer-events: none; }
+.toasts {
+  /* Docked in the bottom-left corner, clear of the chip */
+  position: fixed; left: 16px; bottom: 44px; width: min(370px, calc(100% - 32px));
+  display: grid; align-content: end; gap: 6px; z-index: 10; pointer-events: none;
+}
 .toast {
-  position: relative; display: grid; min-width: 270px; padding: 12px 18px 12px 20px;
+  position: relative; display: grid; padding: 9px 16px 9px 18px;
   background: rgba(18, 24, 62, 0.8);
   backdrop-filter: blur(14px);
   clip-path: var(--chamfer);
@@ -477,13 +484,13 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border: 0; bo
   transition: opacity 0.4s, translate 0.4s;
 }
 .toast::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--gold); box-shadow: 0 0 14px var(--gold); }
-.toast strong { font: 600 15px var(--display); color: var(--gold); }
+.toast strong { font: 600 14px var(--display); color: var(--gold); }
 .toast.ach { background: linear-gradient(100deg, rgba(64, 44, 110, 0.88), rgba(18, 24, 62, 0.86)); }
 .toast.ach::before { background: var(--film); width: 4px; }
 .toast.ach strong { background: var(--film); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .toast.job::before { background: #7FE3A8; box-shadow: 0 0 14px #7FE3A8; }
 .toast.job strong { color: #A6F2C6; }
-.toast span { font-size: 14px; color: var(--ink); }
+.toast span { font-size: 13px; color: var(--ink); }
 .toast.out { opacity: 0; translate: 0 8px; }
 @keyframes toast-in { from { opacity: 0; translate: 0 14px; scale: 0.96; } }
 
@@ -606,7 +613,7 @@ dialog.wide { width: min(94vw, 760px); }
   .log span:not(:first-child) { display: none; }
   .log span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .hint:not([hidden]) ~ .log, .stage:has(.hint:not([hidden])) ~ .log { display: none; }
-  .toasts { top: auto; bottom: 14px; width: calc(100% - 28px); }
+  .toasts { left: 14px; bottom: 14px; width: calc(100% - 28px); }
   .toast { min-width: 0; background: rgba(14, 19, 52, 0.95); }
   .toast.ach { background: linear-gradient(100deg, rgba(52, 36, 96, 0.97), rgba(14, 19, 52, 0.96)); }
   .app:has(.buffs:not(:empty)) .log { display: none; }
