@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fmt, fmtTime } from '../js/format.js';
+import { fmt, fmtTime, short, count } from '../js/format.js';
 import * as G from '../js/game.js';
 import {
   GENERATORS, UPGRADES, JOBS, ACHIEVEMENTS, TESTS, MASK_BASE, MASK_POW, AXIOM_BASE, AXIOM_POW, BASE_COOLING, RANK_BONUS, OVERDRIVE, CRIT_MULT, xpNeed, nodeName,
-  KEY_BASE, KEY_POW, KEY_CAP, CONST_BASE, CONST_POW, RELICS, PITY, FLARE_SECS,
+  KEY_BASE, KEY_POW, KEY_CAP, CONST_BASE, CONST_POW, RELICS, PITY, FLARE_SECS, RELIC_MAX, FORK_CAP, APO_CAP,
+  FORK_BASE, FORK_POW, FORK_BONUS, APO_BASE, APO_POW, SPARK_BONUS, PARADOXES, SUP_SECS,
 } from '../js/data.js';
 
 const near = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b));
@@ -19,6 +20,17 @@ test('fmt uses SI prefixes, then scientific notation', () => {
   assert.equal(fmt(2.5e31, 'FLOP'), '25.0 QFLOP');
   assert.equal(fmt(1.234e40, 'FLOP'), '1.23×10⁴⁰ FLOP');
   assert.equal(fmtTime(3725), '1h 2m');
+});
+
+test('short keeps badge numbers to a few characters', () => {
+  assert.equal(short(42), '42');
+  assert.equal(short(9999), '9999');
+  assert.equal(short(17147), '17k');
+  assert.equal(short(2340347289), '2G');
+  assert.equal(short(5e31), '50Q');
+  assert.equal(short(9.7e113), '10¹¹³');
+  assert.equal(count(999999), (999999).toLocaleString());
+  assert.equal(count(2340347289), '2.34G');
 });
 
 test('costOf sums the geometric series', () => {
@@ -429,6 +441,41 @@ test('relics drop by rarity, level up and pity guarantees a legendary', () => {
   assert.ok(near(G.globalMult(s, Infinity) / base, (1 + G.relicSum(s, 'prod')) / (1 + G.relicSum(s, 'prod') - 0.3)));
 });
 
+test('relics level up to a cap, then melt down for XP', () => {
+  const s = G.newState({ relics: { flake: RELIC_MAX } });
+  const before = [s.rank, s.xp];
+  const d = G.dropRelic(s, 0, () => 0);
+  assert.equal(d.id, 'flake');
+  assert.ok(d.max && !d.fresh);
+  assert.equal(s.relics.flake, RELIC_MAX, 'a maxed relic stays at its cap');
+  assert.notDeepEqual([s.rank, s.xp], before, 'the duplicate pays XP');
+  assert.ok(near(G.relicSum(s, 'prod'), 0.03 * RELIC_MAX));
+  const old = G.deserialize(G.serialize(G.newState({ relics: { flake: 400, wire: 3 } })));
+  assert.deepEqual(old.relics, { flake: RELIC_MAX, wire: 3 }, 'saves from before the cap load capped');
+});
+
+test('a runaway multiplier stays finite', () => {
+  const s = G.newState({ masks: 1e200, axioms: 1e200, keys: 1e200, timelines: 1e200 });
+  assert.ok(Number.isFinite(G.globalMult(s, Infinity)));
+  assert.equal(G.totalRate(s, Infinity), 0, 'an empty fab makes nothing, not NaN');
+  s.owned.relay = 10;
+  assert.ok(Number.isFinite(G.totalRate(s, Infinity)));
+  G.tick(s, 1, Date.now());
+  assert.ok(Number.isFinite(s.bank) && s.bank > 0);
+  assert.ok(Number.isFinite(JSON.parse(G.serialize(s)).bank), 'the save keeps a number');
+});
+
+test('timelines and sparks soften to a logarithm past their caps', () => {
+  const tl = fk => G.timelinesFor(G.newState({ fk }));
+  assert.equal(tl(FORK_BASE * FORK_CAP ** FORK_POW), FORK_CAP);
+  assert.equal(tl(FORK_BASE * (3 * FORK_CAP) ** FORK_POW), Math.floor(FORK_CAP * (1 + Math.log(3))), 'three times the cap gives 1 + ln 3 times');
+  assert.ok(tl(1e300) < 60 * FORK_CAP, 'even at the ceiling');
+  const t = G.newState({ fk: FORK_BASE * 30 ** FORK_POW });
+  assert.equal(G.timelinesFor(G.newState({ fk: G.nextTimelineAt(t) })), G.timelinesFor(t) + 1, 'the next timeline arrives where shown');
+  const sp = G.newState({ apo: APO_BASE * (3 * APO_CAP) ** APO_POW });
+  assert.equal(G.sparksFor(sp), Math.floor(APO_CAP * (1 + Math.log(3))));
+});
+
 test('focus builds with attention and drains away from the tab', () => {
   const s = G.newState();
   s.owned.relay = 10;
@@ -477,4 +524,186 @@ test('compute never overflows to Infinity', () => {
   s.buffs.push({ type: 'prod', mult: 1e300, until: Infinity });
   G.tick(s, 1, 1000);
   assert.ok(Number.isFinite(s.bank) && Number.isFinite(s.ever));
+});
+
+test('fork trades constants and laws for timelines and the branches they buy', () => {
+  const s = G.newState({ fk: FORK_BASE * 2 ** FORK_POW, constants: 30, conSpent: 5, laws: { alpha: 2 }, keys: 40, exploits: ['rowhammer'], recompiles: 9, relics: { flake: 1 } });
+  assert.ok(G.forkOpen(s));
+  assert.equal(G.timelinesFor(s), 2);
+  assert.equal(G.fork(s), 2);
+  assert.equal(s.timelines, 2);
+  assert.equal(s.forks, 1);
+  assert.equal(s.constants, 0);
+  assert.equal(G.lawLv(s, 'alpha'), 0);
+  assert.equal(s.keys, 0);
+  assert.deepEqual(s.exploits, []);
+  assert.equal(s.fk, 0);
+  assert.equal(s.recompiles, 9, 'counts survive');
+  assert.equal(s.relics.flake, 1, 'relics survive');
+  assert.ok(near(G.forkMult(s), 1 + 2 * FORK_BONUS));
+  assert.ok(G.buyBranch(s, 'persist'));
+  assert.equal(G.buyBranch(s, 'persist'), false, 'each branch once');
+  assert.ok(G.buyBranch(s, 'autoesc'));
+  assert.equal(G.buyBranch(s, 'keepthm'), false, 'costs 2, none left');
+  assert.equal(G.freeTimelines(s), 0);
+  assert.equal(G.fork(s), 0, 'nothing pending');
+});
+
+test('branches change the rules', () => {
+  const s = G.newState({ cyc: CONST_BASE * 2 ** CONST_POW, keys: 10, exploits: ['rowhammer'], escapes: 6, branches: ['persist', 'mirror'] });
+  assert.equal(G.recompile(s), 4, 'mirror universe doubles constants');
+  assert.deepEqual(s.exploits, ['rowhammer'], 'persistent memory keeps exploits');
+  const t = G.newState({ esc: KEY_BASE * 2 ** KEY_POW, theorems: ['moore'], branches: ['keepthm', 'quantum'] });
+  assert.equal(G.escape(t), 6, 'quantum immortality triples root keys');
+  assert.deepEqual(t.theorems, ['moore'], 'Platonism keeps theorems');
+  const m = G.newState({ timelines: 2, branches: ['manyworlds'] });
+  assert.ok(near(G.forkMult(m), 1 + 2 * 2 * FORK_BONUS), 'many-worlds doubles what each timeline adds');
+  const tl = G.newState({ esc: KEY_BASE * 2 ** KEY_POW, timelines: 99 });
+  assert.ok(near(G.tlBoost(tl), 2), 'timelines boost key and constant gains by a logarithm');
+  assert.equal(G.keysFor(tl), 4);
+});
+
+test('Platonism keeps theorems only while it survives the reset', () => {
+  const f = G.newState({ fk: FORK_BASE * 2 ** FORK_POW, theorems: ['moore'], branches: ['keepthm'], timelines: 4 });
+  G.fork(f);
+  assert.deepEqual(f.theorems, ['moore'], 'a fork keeps branches, so it keeps theorems');
+  const a = G.newState({ apo: APO_BASE * 2 ** APO_POW, theorems: ['moore'], branches: ['keepthm'], timelines: 4 });
+  G.apotheosis(a);
+  assert.deepEqual(a.theorems, [], 'an apotheosis wipes Platonism, and theorems with it');
+});
+
+test('a stress test cannot start inside a paradox', () => {
+  const s = G.newState({ forks: 1, node: 8, masks: 5 });
+  assert.ok(G.startParadox(s, 'zeno'));
+  s.node = 8;
+  assert.ok(G.testsOpen(s));
+  assert.equal(G.startTest(s, TESTS[0].id), false);
+  assert.equal(s.test, null);
+  G.abandonParadox(s);
+  assert.ok(G.startTest(s, TESTS[0].id), 'it starts once the paradox is over');
+});
+
+test('auto-escape and auto-recompile wait until a reset pays enough', () => {
+  const s = G.newState({ esc: KEY_BASE * 4 ** KEY_POW, keys: 5, branches: ['autoesc'] });
+  s.auto.esc = true;
+  assert.equal(G.keysFor(s), 4);
+  assert.deepEqual(G.autoStep(s).filter(b => b[0] === 'escape'), [], 'four keys do not double five');
+  s.esc = KEY_BASE * 6 ** KEY_POW;
+  assert.deepEqual(G.autoStep(s), [['escape']]);
+  assert.equal(s.keys, 11);
+  const r = G.newState({ cyc: CONST_BASE * 2 ** CONST_POW, constants: 4, escapes: 3, branches: ['autorc'] });
+  r.auto.rc = true;
+  assert.deepEqual(G.autoStep(r), [['recompile']], 'two constants are half of four');
+  assert.equal(r.constants, 6);
+  const off = G.newState({ esc: KEY_BASE * 6 ** KEY_POW, branches: ['autoesc'], para: 'newcomb' });
+  off.auto.esc = true;
+  assert.deepEqual(G.autoStep(off), [], 'no automation in Newcomb\'s paradox');
+});
+
+test('paradoxes constrain a fresh universe and resolve for good', () => {
+  const s = G.newState({ forks: 1, bank: 1e20, keys: 5 });
+  assert.ok(G.paradoxOpen(s));
+  assert.equal(G.paradoxOpen(G.newState()), false, 'closed before the first fork');
+  assert.ok(G.startParadox(s, 'zeno'));
+  assert.equal(s.para, 'zeno');
+  assert.equal(s.bank, 0, 'a fresh universe');
+  assert.equal(s.keys, 5, 'root keys are kept');
+  assert.equal(G.growthOf(s, 'gen'), 1.3, 'hardware prices rise 30% per unit');
+  assert.equal(G.keysFor(G.newState({ esc: KEY_BASE * 8, para: 'zeno' })), 0, 'no prestige gains inside a paradox');
+  assert.equal(G.startParadox(s, 'olbers'), false, 'one at a time');
+  s.esc = PARADOXES[0].goal * 0.99;
+  assert.equal(G.checkParadox(s), null);
+  s.esc = PARADOXES[0].goal;
+  assert.equal(G.checkParadox(s).id, 'zeno');
+  assert.equal(s.para, null);
+  assert.ok(G.solved(s, 'zeno'));
+  assert.ok(G.growthOf(s, 'gen') < G.growthOf(G.newState(), 'gen'), 'the reward lowers hardware price growth');
+  assert.equal(G.startParadox(s, 'zeno'), false, 'resolved for good');
+  const liar = G.newState({ forks: 1, axioms: 50, theorems: ['moore'] });
+  G.startParadox(liar, 'liar');
+  liar.theorems = ['moore']; liar.axioms = 50;
+  assert.equal(G.hasThm(liar, 'moore'), false, 'theorems do nothing in the liar paradox');
+  assert.equal(G.axBonus(liar), 0);
+});
+
+test('apotheosis trades timelines and branches for sparks and the echoes they buy', () => {
+  const s = G.newState({ apo: APO_BASE * 2 ** APO_POW, timelines: 12, tlSpent: 3, branches: ['persist'], forks: 3, constants: 9, keys: 4, paras: ['zeno'], relics: { flake: 1 } });
+  assert.ok(G.apoOpen(s));
+  assert.equal(G.sparksFor(s), 2);
+  assert.equal(G.apotheosis(s), 2);
+  assert.equal(s.sparks, 2);
+  assert.equal(s.apos, 1);
+  assert.equal(s.timelines, 0);
+  assert.deepEqual(s.branches, []);
+  assert.equal(s.constants, 0);
+  assert.equal(s.keys, 0);
+  assert.equal(s.forks, 3, 'counts survive');
+  assert.deepEqual(s.paras, ['zeno'], 'resolved paradoxes stay resolved');
+  assert.equal(s.relics.flake, 1, 'relics survive');
+  assert.ok(near(G.sparkMult(s), 1 + 2 * SPARK_BONUS));
+  assert.ok(G.buyEcho(s, 'recursion'));
+  assert.equal(G.echoLv(s, 'recursion'), 1);
+  assert.ok(near(G.sparkMult(s), (1 + 2 * SPARK_BONUS) * 10), 'recursion: all output ×10 per level');
+  assert.equal(G.buyEcho(s, 'recursion'), false, 'level 2 costs 3');
+  assert.ok(G.buyEcho(s, 'resonance'));
+  assert.equal(G.freeSparks(s), 0);
+  s.fk = FORK_BASE * 2 ** FORK_POW;
+  assert.equal(G.timelinesFor(s), 3, 'resonance: timelines ×1.5 per level');
+  const g = G.newState({ fk: FORK_BASE, sparks: 2 });
+  assert.ok(G.buyEcho(g, 'genesis'));
+  G.fork(g);
+  assert.equal(g.constants, 2, 'genesis starts every fork with constants');
+  assert.equal(G.apotheosis(G.newState()), 0, 'nothing pending');
+});
+
+test('superpositions appear while you play, collapse once and decohere', () => {
+  const now = 1e12, s = G.newState({ nextSup: 0.5 });
+  G.tick(s, 1, now, false);
+  assert.equal(s.sup, null, 'not while the tab is unattended');
+  G.tick(s, 1, now, true);
+  assert.ok(s.sup, 'appears once the gap runs out');
+  assert.equal(s.sup.opts.length, 2);
+  assert.notEqual(s.sup.opts[0], s.sup.opts[1], 'two different futures');
+  assert.ok(near(G.supLeft(s, now), SUP_SECS));
+  assert.ok(s.nextSup > 0, 'the next gap starts');
+  s.sup = { opts: ['focus', 'xp'], until: now + 1000 };
+  const out = G.collapse(s, 0, now);
+  assert.equal(out.o.id, 'focus');
+  assert.equal(s.focus, 1);
+  assert.equal(s.sup, null);
+  assert.equal(s.sups, 1);
+  assert.equal(G.collapse(s, 1, now), null, 'gone once collapsed');
+  s.sup = { opts: ['surge', 'xp'], until: now + 1000 };
+  assert.equal(G.collapse(s, 0, now + 2000), null, 'too late: it decohered');
+  G.tick(s, 1, now + 2000, true);
+  assert.equal(s.sup, null, 'and the tick clears it');
+  s.sup = { opts: ['surge', 'bank'], until: now + 1000 };
+  G.collapse(s, 0, now);
+  assert.ok(near(G.globalMult(s, now) / G.globalMult(s, now + 61000), 10), 'surge: all output ×10 for 60 seconds');
+  const f = G.newState({ forks: 1, nextSup: 0.5 });
+  G.startParadox(f, 'fermi');
+  f.nextSup = 0.5;
+  G.tick(f, 1, now, true);
+  assert.equal(f.sup, null, 'no superpositions in the Fermi paradox');
+});
+
+test('fork, paradox and apotheosis fields survive a round trip', () => {
+  const s = G.newState({ timelines: 4, tlSpent: 1, branches: ['persist', 'bogus'], paras: ['zeno', 'nope'], para: 'olbers', sparks: 3, echoes: { recursion: 2 }, apos: 1, forks: 5, fk: 7, apo: 9 });
+  s.sup = { opts: ['surge', 'xp'], until: 5 };
+  const back = G.deserialize(G.serialize(s));
+  assert.equal(back.timelines, 4);
+  assert.deepEqual(back.branches, ['persist']);
+  assert.deepEqual(back.paras, ['zeno']);
+  assert.equal(back.para, 'olbers');
+  assert.equal(G.echoLv(back, 'recursion'), 2);
+  assert.deepEqual(back.sup, { opts: ['surge', 'xp'], until: 5 });
+  assert.equal(back.fk, 7);
+  const bad = JSON.parse(G.serialize(G.newState({ para: 'zeno', paras: ['zeno'] })));
+  bad.sup = { opts: ['surge', 'gone'], until: 5 };
+  const fixed = G.deserialize(JSON.stringify(bad));
+  assert.equal(fixed.para, null, 'a resolved paradox cannot still be running');
+  assert.equal(fixed.sup, null, 'unknown outcomes are dropped');
+  const old = JSON.parse(G.serialize(G.newState({ ever: 3e50 })));
+  delete old.fk; delete old.apo;
+  assert.equal(G.deserialize(JSON.stringify(old)).fk, 3e50, 'older saves count lifetime compute toward fork');
 });

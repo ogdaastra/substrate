@@ -1,14 +1,20 @@
 import {
   GENERATORS, UPGRADES, COOLERS, JOBS, PERKS, ACHIEVEMENTS, THEOREMS, TESTS, AXIOM_BASE, AXIOM_BONUS, RANK_BONUS, MOMENTUM_BONUS, COMBO_STEP, COMBO_CAP,
-  EXPLOITS, KEY_BASE, LAWS, CONST_BASE, lawCost, RELICS, RARITY, PITY, xpNeed, rankTitle, nodeName,
+  EXPLOITS, KEY_BASE, LAWS, CONST_BASE, lawCost, RELICS, RARITY, RELIC_MAX, xpNeed, rankTitle, nodeName,
+  BRANCHES, PARADOXES, ECHOES, echoCost, FORK_BASE, FORK_CAP, APO_BASE, APO_CAP, OUTCOMES, SUP_SECS,
 } from './data.js';
 import * as G from './game.js';
-import { fmt, fmtTime } from './format.js';
+import { fmt, fmtTime, short, count } from './format.js';
 
 const $ = id => document.getElementById(id);
 const UP = Object.fromEntries(UPGRADES.map(u => [u.id, u]));
+const OUT = Object.fromEntries(OUTCOMES.map(o => [o.id, o]));
+// Progress toward a huge goal reads better on a log scale.
+const logFrac = (v, goal) => Math.min(1, Math.max(0, Math.log10(v + 1) / Math.log10(goal)));
 const LEFT = ['gens', 'cool'];
 const pct = x => `${Math.round(x * 100)}%`;
+// The next prestige step, unless it lies past the ceiling of a double, where it can never arrive.
+const nextStep = (v, what, since) => (v >= G.CEIL ? `No more ${what}s fit under 10³⁰⁰ FLOP.` : `Next ${what} at ${fmt(v, 'FLOP')} computed since your last ${since}.`);
 const set = (id, v) => { const el = $(id); if (el.textContent !== v) el.textContent = v; };
 
 const REWARD = {
@@ -27,6 +33,7 @@ const RELIC_FX = {
   job: v => `Workloads progress ${pct(v)} faster`, offline: v => `Offline earnings cap +${v}h`, mask: v => `Photomasks gained +${pct(v)}`,
   crit: v => `Critical chance +${(v * 100).toFixed(1)} points`, od: v => `Overdrive +${v}s`, luck: v => `Relics drop ${pct(v)} more often`,
   ax: v => `Axioms gained +${pct(v)}`, focus: v => `Focus builds ${pct(v)} faster`, key: v => `Root keys gained +${pct(v)}`,
+  flare: v => `Flare fragments pay +${pct(v)}`, tl: v => `Timelines gained +${pct(v)}`, spark: v => `Sparks gained +${pct(v)}`,
 };
 export const relicFx = (r, lvl) => RELIC_FX[r.kind](+(r.per * lvl).toPrecision(4));
 
@@ -46,12 +53,14 @@ const rowRefs = (sel, list) => [...document.querySelectorAll(sel)].map((el, i) =
   el, li: el.parentElement, x: list[i],
   cost: el.querySelector('.gen-cost'), prod: el.querySelector('.gen-prod'), owned: el.querySelector('.gen-owned'), bar: el.querySelector('.gen-bar span'),
 }));
-const COOL_COLORS = ['#9FB4FF', '#7FC8FF', '#5EE0D6', '#62C9F0', '#8AA8FF', '#B39BFF', '#D6E4FF', '#FFFFFF'];
+const COOL_COLORS = ['#9FB4FF', '#7FC8FF', '#5EE0D6', '#62C9F0', '#8AA8FF', '#B39BFF', '#D6E4FF', '#FFFFFF',
+  '#A8F0FF', '#C8B8FF', '#8CF0D8', '#E6F4FF', '#FFC8F0', '#FFE8B0'];
 
 export class UI {
   constructor(state, hooks) {
     this.s = state; this.h = hooks; this.amt = 1; this.upKey = null; this.upEls = []; this.jobKey = null; this.perkKey = null;
     this.left = 'gens'; this.right = 'res'; this.splashes = []; this.splashOn = false; this.seenRelics = Object.keys(state.relics).length;
+    this.hold = false; this.heldToasts = [];
     $('gens').innerHTML = GENERATORS.map((g, i) => rowHTML('', g, i, g.color)).join('') + '<li class="mystery" id="mystery"></li>';
     $('coolers').innerHTML = COOLERS.map((k, i) => rowHTML('cooler', k, i, COOL_COLORS[i])).join('') + '<li class="mystery" id="coolMystery"></li>';
     this.rows = rowRefs('#gens .gen', GENERATORS);
@@ -61,7 +70,18 @@ export class UI {
     this.select('gens');
   }
 
-  setState(s) { this.s = s; this.seenRelics = Object.keys(s.relics).length; this.upKey = this.jobKey = this.perkKey = this.thmKey = this.testKey = this.exKey = this.lawKey = null; }
+  setState(s) {
+    this.s = s; this.seenRelics = Object.keys(s.relics).length;
+    this.upKey = this.jobKey = this.perkKey = this.thmKey = this.testKey = this.exKey = this.lawKey = this.brKey = this.paraKey = this.echoKey = this.supKey = null;
+  }
+
+  // While a cinematic plays, splashes and toasts wait their turn.
+  setHold(on) {
+    this.hold = on;
+    if (on) return;
+    for (const a of this.heldToasts.splice(0).slice(-3)) this.toast(...a);
+    if (!this.splashOn && this.splashes.length) this.nextSplash();
+  }
 
   // Desktop shows one section per side panel; phones show one section in total.
   select(sec) {
@@ -96,6 +116,14 @@ export class UI {
     $('theorems').addEventListener('click', e => { const b = e.target.closest('.perk'); if (b) h.buyTheorem(b.dataset.id); });
     $('exploits').addEventListener('click', e => { const b = e.target.closest('.perk'); if (b) h.buyExploit(b.dataset.id); });
     $('laws').addEventListener('click', e => { const b = e.target.closest('.perk'); if (b) h.buyLaw(b.dataset.id); });
+    $('branches').addEventListener('click', e => { const b = e.target.closest('.perk'); if (b) h.buyBranch(b.dataset.id); });
+    $('echoes').addEventListener('click', e => { const b = e.target.closest('.perk'); if (b) h.buyEcho(b.dataset.id); });
+    $('paradoxes').addEventListener('click', e => { const b = e.target.closest('[data-para]'); if (b) h.paradox(b.dataset.para); });
+    $('forkBtn').addEventListener('click', () => h.fork());
+    $('apoBtn').addEventListener('click', () => h.apotheosis());
+    $('autoEsc').addEventListener('change', e => h.setAuto('esc', e.target.checked));
+    $('autoRc').addEventListener('change', e => h.setAuto('rc', e.target.checked));
+    $('supOpts').addEventListener('click', e => { const b = e.target.closest('.sup-opt'); if (b) h.collapse(+b.dataset.i); });
     $('escapeBtn').addEventListener('click', () => h.escape());
     $('recompileBtn').addEventListener('click', () => h.recompile());
     $('autoPar').addEventListener('change', e => h.setAuto('paradigm', e.target.checked));
@@ -158,7 +186,7 @@ export class UI {
       r.bar.style.transform = `scaleX(${lock ? 0 : Math.min(1, s.bank / cost)})`;
       r.cost.textContent = lock ? 'Locked by stress test' : `×${n} for ${fmt(cost, 'FLOP')}`;
       r.prod.textContent = info(x, n0);
-      r.owned.textContent = n0.toLocaleString();
+      r.owned.textContent = count(n0);
     });
     return mystery;
   }
@@ -254,7 +282,7 @@ export class UI {
     $('autoFabRow').hidden = !af; $('autoResRow').hidden = !ar; $('autoShrinkRow').hidden = !as; $('autoParRow').hidden = !ap;
     $('autoFab').checked = s.auto.fab; $('autoRes').checked = s.auto.res; $('autoShrink').checked = s.auto.shrink; $('autoPar').checked = s.auto.paradigm;
 
-    const theory = this.theory(now), root = this.root();
+    const theory = this.theory(now), root = this.root(), beyond = this.beyond();
     const perkReady = PERKS.some(k => !s.perks.includes(k.id) && free >= k.cost);
 
     // Thermals
@@ -277,6 +305,7 @@ export class UI {
     this.badge('cool', th.throttle < 1 && coolBuyable ? '!' : '');
     this.badge('theory', theory);
     this.badge('root', root);
+    this.badge('beyond', beyond);
     $('achCount').textContent = `${s.ach.length}/${ACHIEVEMENTS.length}`;
     const found = Object.keys(s.relics).length;
     $('relicCount').textContent = `${found}/${RELICS.length}`;
@@ -285,7 +314,9 @@ export class UI {
 
     const t = TESTS.find(x => x.id === s.test);
     const fl = G.flareLeft(s, now);
+    const px = PARADOXES.find(x => x.id === s.para);
     const bk = (t ? `<span class="buff test">Stress test: ${t.name}, ${pct(Math.min(1, s.run / t.goal))} of goal</span>` : '')
+      + (px ? `<span class="buff para">${px.name}: ${fmt(s.esc)} of ${fmt(px.goal, 'FLOP')}</span>` : '')
       + (fl > 0 ? `<span class="buff flare">Solar flare, ${Math.ceil(fl)}s</span>` : '')
       + s.buffs.filter(b => b.until > now && !b.hide).map(b => `<span class="buff${b.od ? ' od' : ''}">${b.name} ×${b.mult}, ${Math.ceil((b.until - now) / 1000)}s</span>`).join('');
     if (bk !== this.lastBuffs) { this.lastBuffs = bk; $('buffs').innerHTML = bk; }
@@ -323,6 +354,20 @@ export class UI {
     $('focusFill').style.transform = `scaleX(${s.focus / 1})`;
     set('focusLabel', full ? 'Full focus' : 'Focus');
     set('focusVal', `×${G.focusMult(s).toFixed(2)}`);
+
+    // Superposition: two outcomes, a countdown, and a choice.
+    const sup = s.sup, left = G.supLeft(s, now);
+    $('sup').hidden = !sup || left <= 0;
+    if (sup && left > 0) {
+      const key = sup.opts.join();
+      if (key !== this.supKey) {
+        this.supKey = key;
+        $('supOpts').innerHTML = sup.opts.map((id, i) => `<button class="sup-opt" data-i="${i}"><b>${OUT[id].name}</b><span>${OUT[id].desc}</span></button>`)
+          .join('<span class="sup-or" aria-hidden="true">or</span>');
+      }
+      set('supTime', `${Math.ceil(left)}s`);
+      $('supFill').style.transform = `scaleX(${left / SUP_SECS})`;
+    } else this.supKey = null;
   }
 
   // Combo counter over the chip. It fades once the chain breaks.
@@ -344,11 +389,11 @@ export class UI {
   splash(title, sub, kind = '', color = '') {
     this.splashes.push([title, sub, kind, color]);
     if (this.splashes.length > 3) this.splashes.shift();
-    if (!this.splashOn) this.nextSplash();
+    if (!this.splashOn && !this.hold) this.nextSplash();
   }
 
   nextSplash() {
-    const el = $('splash'), next = this.splashes.shift();
+    const el = $('splash'), next = this.hold ? null : this.splashes.shift();
     if (!next) { this.splashOn = false; el.className = 'splash'; return; }
     this.splashOn = true;
     const [title, sub, kind, color] = next;
@@ -399,14 +444,14 @@ export class UI {
     $('testIntro').textContent = testsOpen
       ? 'Restart the run under a hard constraint. Reach the goal in that run to pass, lift the constraint and earn a permanent reward. If photomasks are waiting, starting a test shrinks first.'
       : `Stress tests open at the ${nodeName(5)} node.`;
-    const skey = testsOpen + '|' + s.tests.join() + '|' + s.test;
+    const skey = testsOpen + '|' + s.tests.join() + '|' + s.test + '|' + s.para;
     if (skey !== this.testKey) {
       this.testKey = skey;
       $('tests').innerHTML = testsOpen ? TESTS.map(t => {
         const done = s.tests.includes(t.id), on = s.test === t.id;
         const action = done ? '<span class="test-pass">Passed</span>'
           : on ? `<button class="job-toggle" data-test="abandon" aria-pressed="true">Abandon</button>`
-          : `<button class="job-toggle" data-test="${t.id}"${s.test ? ' disabled' : ''}>Start</button>`;
+          : `<button class="job-toggle" data-test="${t.id}"${s.test || s.para ? ' disabled' : ''}>Start</button>`;
         return `<li class="job test${on ? ' on' : ''}${done ? ' done' : ''}">
           <div class="job-top"><span class="job-name">${t.name}</span><span class="job-lvl">Goal ${fmt(t.goal, 'FLOP')}</span></div>
           <p class="job-blurb">${t.desc}</p>
@@ -428,13 +473,15 @@ export class UI {
     for (const el of document.querySelectorAll('[data-sec="root"]:not(.sec)')) el.hidden = !open;
     if (!open) { if (this.right === 'root') this.select('res'); return ''; }
     const p = G.keysFor(s), free = G.freeKeys(s);
-    $('keys').textContent = `${s.keys.toLocaleString()} (${free.toLocaleString()} unspent)`;
+    $('autoEscRow').hidden = !G.hasBr(s, 'autoesc'); $('autoEsc').checked = s.auto.esc;
+    $('autoRcRow').hidden = !G.hasBr(s, 'autorc'); $('autoRc').checked = s.auto.rc;
+    $('keys').textContent = `${count(s.keys)} (${count(free)} unspent)`;
     $('keyBonus').textContent = `×${fmt(G.rootMult(s))}`;
-    $('keyPending').textContent = p.toLocaleString();
+    $('keyPending').textContent = count(p);
     $('escapeBtn').disabled = p < 1 || !!s.test;
-    $('escapeNote').textContent = s.test ? 'Finish or abandon the stress test before you escape.' : p < 1
+    $('escapeNote').textContent = s.test ? 'Finish or abandon the stress test before you escape.' : s.para ? 'Resolve or abandon the paradox before you escape.' : p < 1
       ? `The first root key needs ${fmt(KEY_BASE, 'FLOP')} computed since your last escape. You are at ${fmt(s.esc, 'FLOP')}.`
-      : `Next root key at ${fmt(G.nextKeyAt(s), 'FLOP')} computed since your last escape.${p >= 12 ? ' Past 12 keys, gains slow to the square root.' : ''}`;
+      : `${nextStep(G.nextKeyAt(s), 'root key', 'escape')}${p >= G.keyCap(s) ? ` Past ${G.keyCap(s)} keys, gains slow to the square root.` : ''}`;
     const xkey = s.exploits.join() + '|' + free;
     if (xkey !== this.exKey) {
       this.exKey = xkey;
@@ -453,20 +500,20 @@ export class UI {
     if (cos) {
       c = G.constantsFor(s);
       const cf = G.freeConstants(s);
-      $('consts').textContent = `${s.constants.toLocaleString()} (${cf.toLocaleString()} unspent)`;
+      $('consts').textContent = `${count(s.constants)} (${count(cf)} unspent)`;
       $('constBonus').textContent = `×${fmt(G.constMult(s))}`;
-      $('constPending').textContent = c.toLocaleString();
+      $('constPending').textContent = count(c);
       $('recompileBtn').disabled = c < 1 || !!s.test;
-      $('recompileNote').textContent = c < 1
+      $('recompileNote').textContent = s.para ? 'Resolve or abandon the paradox before you recompile.' : c < 1
         ? `The first constant needs ${fmt(CONST_BASE, 'FLOP')} computed since your last recompile. You are at ${fmt(s.cyc, 'FLOP')}.`
-        : `Next constant at ${fmt(G.nextConstAt(s), 'FLOP')} computed since your last recompile.`;
+        : nextStep(G.nextConstAt(s), 'constant', 'recompile');
       const lkey = JSON.stringify(s.laws) + '|' + cf;
       if (lkey !== this.lawKey) {
         this.lawKey = lkey;
         $('laws').innerHTML = LAWS.map(l => {
           const lv = G.lawLv(s, l.id), maxed = l.max && lv >= l.max, cost = lawCost(l, lv), can = !maxed && cf >= cost;
           return `<li><button class="perk law${can ? ' can' : ''}${maxed ? ' own' : ''}" data-id="${l.id}"${maxed ? ' aria-disabled="true"' : ''}>
-            <span class="up-top"><span>${l.name} <span class="law-lv">${lv ? `Level ${lv}` : ''}</span></span><span class="perk-cost">${maxed ? 'Maxed' : `${cost.toLocaleString()} constant${cost > 1 ? 's' : ''}`}</span></span>
+            <span class="up-top"><span>${l.name} <span class="law-lv">${lv ? `Level ${lv}` : ''}</span></span><span class="perk-cost">${maxed ? 'Maxed' : `${count(cost)} constant${cost > 1 ? 's' : ''}`}</span></span>
             <span class="up-desc">${l.desc}</span></button></li>`;
         }).join('');
       }
@@ -475,15 +522,94 @@ export class UI {
     return p >= 1 && p >= s.keys ? `+${p}` : c >= 1 && c >= s.constants ? `+${c}` : exReady || lawReady ? '!' : '';
   }
 
+  // Fork, branches, paradoxes, apotheosis and echoes. Returns the tab's badge text.
+  beyond() {
+    const s = this.s, open = G.forkOpen(s) || G.apoOpen(s) || G.paradoxOpen(s);
+    for (const el of document.querySelectorAll('[data-sec="beyond"]:not(.sec)')) el.hidden = !open;
+    if (!open) { if (this.right === 'beyond') this.select('res'); return ''; }
+    const busy = s.test ? 'Finish or abandon the stress test first.' : s.para ? 'Resolve or abandon the paradox first.' : '';
+    const p = G.timelinesFor(s), free = G.freeTimelines(s);
+    $('timelines').textContent = `${count(s.timelines)} (${count(free)} unspent)`;
+    $('tlBonus').textContent = `×${fmt(G.forkMult(s))}`;
+    $('tlGain').textContent = `×${fmt(G.tlBoost(s))}`;
+    $('tlPending').textContent = count(p);
+    $('forkBtn').disabled = p < 1 || !!busy;
+    $('forkNote').textContent = busy || (p < 1
+      ? `The first timeline needs ${fmt(FORK_BASE, 'FLOP')} computed since your last fork. You are at ${fmt(s.fk, 'FLOP')}.`
+      : `${nextStep(G.nextTimelineAt(s), 'timeline', 'fork')}${p >= FORK_CAP ? ` Past ${FORK_CAP} timelines, gains slow to a logarithm.` : ''}`);
+    const bkey = s.branches.join() + '|' + free;
+    if (bkey !== this.brKey) {
+      this.brKey = bkey;
+      $('branches').innerHTML = BRANCHES.map(b => {
+        const own = s.branches.includes(b.id), can = !own && free >= b.cost;
+        return `<li><button class="perk br${own ? ' own' : can ? ' can' : ''}" data-id="${b.id}"${own ? ' aria-disabled="true"' : ''}>
+          <span class="up-top"><span>${b.name}</span><span class="perk-cost">${own ? 'Taken' : `${b.cost} timeline${b.cost > 1 ? 's' : ''}`}</span></span>
+          <span class="up-desc">${b.desc}</span></button></li>`;
+      }).join('');
+    }
+    const brReady = BRANCHES.some(b => !s.branches.includes(b.id) && free >= b.cost);
+
+    const po = G.paradoxOpen(s);
+    $('paraWrap').hidden = !po;
+    if (po) {
+      const qkey = s.paras.join() + '|' + s.para + '|' + !!s.test;
+      if (qkey !== this.paraKey) {
+        this.paraKey = qkey;
+        $('paradoxes').innerHTML = PARADOXES.map(x => {
+          const done = s.paras.includes(x.id), on = s.para === x.id;
+          const action = done ? '<span class="test-pass">Resolved</span>'
+            : on ? '<button class="job-toggle" data-para="abandon" aria-pressed="true">Abandon</button>'
+            : `<button class="job-toggle" data-para="${x.id}"${s.para || s.test ? ' disabled' : ''}>Start</button>`;
+          return `<li class="job test para${on ? ' on' : ''}${done ? ' done' : ''}">
+            <div class="job-top"><span class="job-name">${x.name}</span><span class="job-lvl">Goal ${fmt(x.goal, 'FLOP')}</span></div>
+            <p class="job-blurb">${x.desc}</p>
+            <p class="job-reward">Reward: ${x.reward}.</p>
+            ${on ? '<div class="job-bar"><span id="paraBar"></span></div>' : ''}
+            ${action}
+          </li>`;
+        }).join('');
+      }
+      const x = PARADOXES.find(q => q.id === s.para);
+      if (x && $('paraBar')) $('paraBar').style.transform = `scaleX(${logFrac(s.esc, x.goal)})`;
+    }
+
+    const ao = G.apoOpen(s);
+    $('apoWrap').hidden = !ao;
+    let sp = 0, echoReady = false;
+    if (ao) {
+      sp = G.sparksFor(s);
+      const sf = G.freeSparks(s);
+      $('sparks').textContent = `${count(s.sparks)} (${count(sf)} unspent)`;
+      $('sparkBonus').textContent = `×${fmt(G.sparkMult(s))}`;
+      $('sparkPending').textContent = count(sp);
+      $('apoBtn').disabled = sp < 1 || !!busy;
+      $('apoNote').textContent = busy || (sp < 1
+        ? `The first spark needs ${fmt(APO_BASE, 'FLOP')} computed since your last apotheosis. You are at ${fmt(s.apo, 'FLOP')}.`
+        : `${nextStep(G.nextSparkAt(s), 'spark', 'apotheosis')}${sp >= APO_CAP ? ` Past ${APO_CAP} sparks, gains slow to a logarithm.` : ''}`);
+      const ekey = JSON.stringify(s.echoes) + '|' + sf;
+      if (ekey !== this.echoKey) {
+        this.echoKey = ekey;
+        $('echoes').innerHTML = ECHOES.map(e => {
+          const lv = G.echoLv(s, e.id), maxed = e.max && lv >= e.max, cost = echoCost(e, lv), can = !maxed && sf >= cost;
+          return `<li><button class="perk echo${can ? ' can' : ''}${maxed ? ' own' : ''}" data-id="${e.id}"${maxed ? ' aria-disabled="true"' : ''}>
+            <span class="up-top"><span>${e.name} <span class="law-lv">${lv ? `Level ${lv}` : ''}</span></span><span class="perk-cost">${maxed ? 'Maxed' : `${count(cost)} spark${cost > 1 ? 's' : ''}`}</span></span>
+            <span class="up-desc">${e.desc}</span></button></li>`;
+        }).join('');
+      }
+      echoReady = ECHOES.some(e => !(e.max && G.echoLv(s, e.id) >= e.max) && sf >= echoCost(e, G.echoLv(s, e.id)));
+    }
+    return p >= 1 && p >= s.timelines && !busy ? `+${p}` : sp >= 1 && sp >= s.sparks && !busy ? `+${sp}` : brReady || echoReady ? '!' : '';
+  }
+
   fillRelics() {
-    const s = this.s, found = RELICS.filter(r => s.relics[r.id]).length;
+    const s = this.s, found = RELICS.filter(r => s.relics[r.id]).length, pity = G.pityOf(s) - s.pity;
     $('relicSum').textContent = `${found} of ${RELICS.length} found`;
-    $('relicPity').textContent = `A legendary or better is guaranteed within ${PITY - s.pity} more drop${PITY - s.pity === 1 ? '' : 's'}.`;
+    $('relicPity').textContent = `A legendary or better is guaranteed within ${pity} more drop${pity === 1 ? '' : 's'}.`;
     $('relicGrid').innerHTML = RELICS.map(r => {
       const lv = s.relics[r.id] || 0, rar = RARITY[r.rarity];
       return `<li class="relic${lv ? ' got' : ''}" style="--rc:${rar.color}">
         <span class="relic-gem" aria-hidden="true"></span>
-        <span class="ach-text"><b>${lv ? r.name : 'Undiscovered'}</b><span class="relic-rar">${rar.name}${lv ? ` · Level ${lv}` : ''}</span>
+        <span class="ach-text"><b>${lv ? r.name : 'Undiscovered'}</b><span class="relic-rar">${rar.name}${lv ? ` · Level ${lv}${lv >= RELIC_MAX ? ' (max)' : ''}` : ''}</span>
         <span>${lv ? `${relicFx(r, lv)}. ${r.blurb}` : `Effect: ${relicFx(r, 1).toLowerCase()} per level.`}</span></span>
       </li>`;
     }).join('');
@@ -491,7 +617,7 @@ export class UI {
 
   badge(k, v) {
     // Keep badges to a few characters: 17147 becomes 17k.
-    v = String(v).replace(/\d{4,}/, d => (d.length > 6 ? `${d.slice(0, d.length - 6)}M` : `${d.slice(0, d.length - 3)}k`));
+    v = String(v).replace(/\d+(\.\d+)?(e\+\d+)?/, n => short(Number(n)));
     for (const el of document.querySelectorAll(`[data-badge="${k}"]`)) if (el.textContent !== v) el.textContent = v;
   }
 
@@ -502,29 +628,33 @@ export class UI {
       ['Computed in total', fmt(s.all, 'FLOP')],
       ['Current output', fmt(G.totalRate(s, now), 'FLOP/s')],
       ['Per manual execution', fmt(G.clickPower(s, now), 'FLOP')],
-      ['Manual executions', s.clicks.toLocaleString()],
+      ['Manual executions', count(s.clicks)],
       ['Clock and throttle', `${s.clock.toFixed(2)}× at ${pct(th.throttle)}`],
       ['Heat and cooling', `${fmt(th.heat, 'W')} of ${fmt(th.cooling, 'W')}`],
-      ['Workloads completed', s.jobsDone.toLocaleString()],
-      ['Cosmic rays collected', s.rays.toLocaleString()],
+      ['Workloads completed', count(s.jobsDone)],
+      ['Cosmic rays collected', count(s.rays)],
       ['Engineer rank', `${s.rank}, ${rankTitle(s.rank)} (+${pct(s.rank * RANK_BONUS)})`],
-      ['Directives completed', `${s.dirs.toLocaleString()} (best streak ${s.bestStreak})`],
-      ['Best combo and crits', `×${s.bestCombo} · ${s.crits.toLocaleString()} crits`],
-      ['Overdrives', s.overdrives.toLocaleString()],
+      ['Directives completed', `${count(s.dirs)} (best streak ${s.bestStreak})`],
+      ['Best combo and crits', `×${s.bestCombo} · ${count(s.crits)} crits`],
+      ['Overdrives', count(s.overdrives)],
       ['Time this run', fmtTime((now - s.runStart) / 1000)],
       ['Computed ever', fmt(s.ever, 'FLOP')],
       ['Process node', nodeName(s.node)],
       ['Photomasks', `${G.totalMasks(s)} (${G.freeMasks(s)} unspent)`],
-      ['Paradigm shifts', s.paradigms.toLocaleString()],
+      ['Paradigm shifts', count(s.paradigms)],
       ['Axioms', `${s.axioms} (${G.freeAxioms(s)} unspent)`],
       ['Stress tests passed', `${s.tests.length} of ${TESTS.length}`],
       ['Achievements', `${s.ach.length} of ${ACHIEVEMENTS.length} (+${pct(s.ach.length * G.achBonus(s))})`],
       ['Focus', `×${G.focusMult(s).toFixed(2)}`],
-      ['Relics', `${Object.keys(s.relics).length} of ${RELICS.length}, ${Object.values(s.relics).reduce((a, b) => a + b, 0)} drops`],
-      ['Solar flares', `${s.flares.toLocaleString()} (${s.frags.toLocaleString()} fragments caught)`],
-      ...(s.escapes || s.keys ? [['Escapes and root keys', `${s.escapes.toLocaleString()} · ${s.keys.toLocaleString()} keys (×${fmt(G.rootMult(s))})`],
+      ['Relics', `${Object.keys(s.relics).length} of ${RELICS.length}, ${count(Object.values(s.relics).reduce((a, b) => a + b, 0))} levels`],
+      ['Solar flares', `${count(s.flares)} (${count(s.frags)} fragments caught)`],
+      ...(s.escapes || s.keys ? [['Escapes and root keys', `${count(s.escapes)} · ${count(s.keys)} keys (×${fmt(G.rootMult(s))})`],
         ['Computed since escape', fmt(s.esc, 'FLOP')]] : []),
-      ...(s.recompiles || s.constants ? [['Recompiles and constants', `${s.recompiles.toLocaleString()} · ${s.constants.toLocaleString()} constants (×${fmt(G.constMult(s))})`]] : []),
+      ...(s.recompiles || s.constants ? [['Recompiles and constants', `${count(s.recompiles)} · ${count(s.constants)} constants (×${fmt(G.constMult(s))})`]] : []),
+      ...(s.forks || s.timelines ? [['Forks and timelines', `${count(s.forks)} · ${count(s.timelines)} timelines (×${fmt(G.forkMult(s))})`]] : []),
+      ...(G.paradoxOpen(s) ? [['Paradoxes resolved', `${s.paras.length} of ${PARADOXES.length}`]] : []),
+      ...(s.apos || s.sparks ? [['Apotheoses and sparks', `${count(s.apos)} · ${count(s.sparks)} sparks (×${fmt(G.sparkMult(s))})`]] : []),
+      ['Superpositions collapsed', count(s.sups)],
     ];
     $('statList').innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
     $('saveText').value = '';
@@ -547,6 +677,7 @@ export class UI {
   }
 
   toast(title, text, kind = '') {
+    if (this.hold) { this.heldToasts.push([title, text, kind]); return; }
     const t = document.createElement('div');
     t.className = `toast ${kind}`;
     t.append(Object.assign(document.createElement('strong'), { textContent: title }), Object.assign(document.createElement('span'), { textContent: text }));
