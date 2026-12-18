@@ -45,6 +45,9 @@ Every push to `main` deploys to Azure Static Web Apps through the workflow in `.
 - **Solar flares** hit every 10 to 20 minutes of play: for 30 seconds, short-lived fragments rain on the die. Each one pays out and feeds momentum, and some hold relics.
 - **Achievements**: 146 of them, each adding 1% output and 20 XP for good.
 - **Prestige films**: resetting a layer by hand plays a short film on the live chip, with its own synthesised score. A node shrink lowers a reticle, exposes the die and steps it across a wafer before diving into the new node. A paradigm shift dissolves the chip into a vortex of mathematics, collapses it to a point and rebuilds it. Escaping the simulation glitches the interface, pulls back through an endless wall of simulations, smashes through the screen into the host machine and turns a root key. Recompile, fork and apotheosis get their own versions. Click, tap or press Escape to skip. Automated resets play no film, and with reduced motion or without WebGL you get a short title card instead.
+- **Prestige tab**: every layer you have unlocked lives in one tab, newest first, each in a section you can fold away. Your device remembers which ones you folded. A dot on a tab or a section means there is something to spend there, or a layer just opened.
+- **Pop-ups** come one at a time on a single line, and achievements that land together share one. The last 40 events are listed under Recent events in the stats dialog.
+- **Effects**: Calm by default, with teal for anything you can act on, gold for prestige and everything else neutral, a quieter wafer, fewer particles and no glow. Switch to Full in the stats dialog for every colour and glow. The choice is saved on this device, and the prestige films look the same in both.
 - **Sound** is synthesised live with the Web Audio API. Mute it in the header, set the volume in the stats dialog.
 - Progress autosaves to localStorage every 10 seconds, with offline earnings up to 24 hours. Export and import from the stats dialog.
 
@@ -60,6 +63,8 @@ Every push to `main` deploys to Azure Static Web Apps through the workflow in `.
 | `js/audio.js` | Synthesised sound effects, film scores and the ambient hum |
 | `js/format.js` | Number formatting: SI prefixes, then powers of ten |
 | `js/clock.js` | Worker that keeps the tab title counting in background tabs |
+| `js/notify.js` | Pop-up queue (one at a time, achievements merged) and the recent-events history |
+| `js/prefs.js` | Settings kept on this device: the Effects choice and folded Prestige sections |
 | `vendor/three.min.js` | Minified subset of three.js 0.187 (MIT, see `vendor/THREE-LICENSE`) |
 | `vendor/fonts/` | Superscript-digit subsets of Chakra Petch and Figtree, so exponents render in one font (OFL) |
 | `js/ui.js` | DOM panels |
