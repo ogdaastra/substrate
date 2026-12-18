@@ -165,12 +165,18 @@ export class UI {
     $('shrinkBtn').addEventListener('click', () => h.shrink());
     $('muteBtn').addEventListener('click', () => h.toggleMute());
     $('vol').addEventListener('input', e => h.setVol(+e.target.value));
+    $('fxSeg').addEventListener('click', e => { const b = e.target.closest('button[data-fx]'); if (b) h.setFx(b.dataset.fx); });
     $('statsBtn').addEventListener('click', () => { this.fillStats(); $('stats').showModal(); h.ui(); });
     $('achBtn').addEventListener('click', () => { this.fillAch(); $('achDlg').showModal(); h.ui(); });
     $('exportBtn').addEventListener('click', () => { $('saveText').value = h.exportSave(); $('saveText').select(); });
     $('importBtn').addEventListener('click', () => h.importSave($('saveText').value.trim()));
     $('resetBtn').addEventListener('click', () => h.reset());
     $('dirSkip').addEventListener('click', () => h.skipDir());
+  }
+
+  // Effects segmented control: Calm or Full.
+  setFx(fx) {
+    for (const b of $('fxSeg').children) b.setAttribute('aria-pressed', b.dataset.fx === fx);
   }
 
   setSound(muted, vol) {

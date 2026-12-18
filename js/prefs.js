@@ -19,3 +19,14 @@ export function loadFolds(store) {
 export function saveFolds(store, folds) {
   try { store.setItem(FOLD_KEY, JSON.stringify(folds)); } catch { /* private mode */ }
 }
+
+// Effects: 'calm' (the default) or 'full', the original look.
+export const FX_KEY = 'substrate.fx';
+
+export function loadFx(store) {
+  try { return store.getItem(FX_KEY) === 'full' ? 'full' : 'calm'; } catch { return 'calm'; }
+}
+
+export function saveFx(store, fx) {
+  try { store.setItem(FX_KEY, fx === 'full' ? 'full' : 'calm'); } catch { /* private mode */ }
+}

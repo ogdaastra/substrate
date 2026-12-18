@@ -11,7 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
 </head>
-<body>
+<body class="calm">
   <canvas id="gl" aria-hidden="true"></canvas>
   <div class="app" data-side="left">
     <header class="top">
@@ -293,6 +293,7 @@
       <h2>Stats and save</h2>
       <dl class="stat-list" id="statList"></dl>
       <label class="slider vol"><span>Volume</span><input type="range" id="vol" min="0" max="1" step="0.05"><output id="volOut" for="vol"></output></label>
+      <div class="fx-row"><span>Effects</span><div class="seg" id="fxSeg" role="group" aria-label="Effects"><button type="button" data-fx="calm" aria-pressed="true">Calm</button><button type="button" data-fx="full" aria-pressed="false">Full</button></div></div>
       <h3 class="dlg-sub">Recent events</h3>
       <ol class="history" id="history"></ol>
       <label for="saveText">Save data</label>

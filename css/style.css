@@ -532,6 +532,7 @@ dialog::backdrop { background: rgba(5, 8, 26, 0.6); backdrop-filter: blur(6px); 
 .history .when { margin-right: 6px; color: var(--dim); font: 500 12px var(--display); font-variant-numeric: tabular-nums; }
 .dlg-actions button:last-child { margin-left: auto; }
 .dlg .slider { padding: 0; color: var(--ink); font: 600 14px var(--display); }
+.fx-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font: 600 14px var(--display); }
 dialog.wide { width: min(94vw, 760px); }
 .dlg-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .ach-sum { font: 500 14px var(--display); color: var(--gold); }

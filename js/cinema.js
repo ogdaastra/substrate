@@ -274,7 +274,7 @@ export class Cinema {
     this.fx.enabled = false;
     comp.insertPass(this.fx, 3);
     this.u = this.fx.uniforms;
-    this.bloom0 = sc.bloom.strength;
+    this.bloom0 = sc.bloomFull;
     this.bg0 = sc.scene.background.clone();
   }
 
