@@ -120,10 +120,7 @@
       <button data-sec="cool" aria-pressed="false">Cool<span class="badge" data-badge="cool"></span></button>
       <button data-sec="res" aria-pressed="false" aria-label="Research">Lab<span class="badge" data-badge="res"></span></button>
       <button data-sec="jobs" aria-pressed="false">Jobs<span class="badge" data-badge="jobs"></span></button>
-      <button data-sec="masks" aria-pressed="false">Masks<span class="badge" data-badge="masks"></span></button>
-      <button data-sec="theory" aria-pressed="false" hidden>Theory<span class="badge" data-badge="theory"></span></button>
-      <button data-sec="root" aria-pressed="false" hidden>Root<span class="badge" data-badge="root"></span></button>
-      <button data-sec="beyond" aria-pressed="false" hidden>Beyond<span class="badge" data-badge="beyond"></span></button>
+      <button data-sec="prestige" aria-pressed="false">Prestige<span class="badge" data-badge="prestige"></span></button>
     </nav>
 
     <aside class="panel right" id="rightPanel" aria-label="Lab">
@@ -131,10 +128,7 @@
         <div class="subtabs" role="group" aria-label="Lab sections">
           <button data-sec="res" aria-pressed="true">Research <span class="badge" data-badge="res"></span></button>
           <button data-sec="jobs" aria-pressed="false" aria-label="Workloads">Jobs <span class="badge" data-badge="jobs"></span></button>
-          <button data-sec="masks" aria-pressed="false">Masks <span class="badge" data-badge="masks"></span></button>
-          <button data-sec="theory" aria-pressed="false" hidden>Theory <span class="badge" data-badge="theory"></span></button>
-          <button data-sec="root" aria-pressed="false" hidden>Root <span class="badge" data-badge="root"></span></button>
-          <button data-sec="beyond" aria-pressed="false" hidden>Beyond <span class="badge" data-badge="beyond"></span></button>
+          <button data-sec="prestige" aria-pressed="false">Prestige <span class="badge" data-badge="prestige"></span></button>
         </div>
       </div>
       <div class="scroll sec on" data-sec="res">
@@ -147,121 +141,135 @@
         <p class="fine pad" id="slots"></p>
         <ul id="jobs"></ul>
       </div>
-      <div class="scroll sec" data-sec="masks">
-        <section class="shrink" aria-labelledby="shrinkTitle">
-          <h3 id="shrinkTitle">Node shrink</h3>
-          <p>Retool the fab at a smaller process node. Hardware, cooling, research and workloads reset. You keep photomasks, perks and achievements. Every unspent photomask adds 10% to all output.</p>
-          <dl class="shrink-stats">
-            <dt>Photomasks</dt><dd id="masks">0</dd>
-            <dt>Unspent bonus</dt><dd id="maskBonus">+0%</dd>
-            <dt>Gained on shrink</dt><dd id="pending">0</dd>
-          </dl>
-          <button class="primary" id="shrinkBtn" disabled>Shrink</button>
-          <p class="fine" id="shrinkNote"></p>
-        </section>
-        <h3 class="sub">Perks</h3>
-        <p class="fine pad">Spend photomasks on permanent upgrades. Spent masks no longer add their 10%.</p>
-        <ul id="perks"></ul>
-        <div class="autos" id="autos" hidden>
-          <h3 class="sub">Automation</h3>
-          <label class="switch" id="autoFabRow"><input type="checkbox" id="autoFab"><span>Fab automation</span></label>
-          <label class="switch" id="autoResRow"><input type="checkbox" id="autoRes"><span>Research automation</span></label>
-          <label class="switch" id="autoShrinkRow"><input type="checkbox" id="autoShrink"><span>Auto-shrink when photomasks would double</span></label>
-          <label class="switch" id="autoParRow"><input type="checkbox" id="autoPar"><span>Auto-paradigm when axioms would double</span></label>
-        </div>
-      </div>
-      <div class="scroll sec" data-sec="theory">
-        <section class="shrink paradigm" aria-labelledby="paradigmTitle">
-          <h3 id="paradigmTitle">Paradigm shift</h3>
-          <p>Rewrite computer science from its axioms. Everything resets, photomasks, perks and process nodes included. You keep axioms, theorems, stress-test rewards and achievements. Every axiom adds 50% to all output, for good.</p>
-          <dl class="shrink-stats">
-            <dt>Axioms</dt><dd id="axioms">0</dd>
-            <dt>Output bonus</dt><dd id="axBonus">+0%</dd>
-            <dt>Gained on shift</dt><dd id="axPending">0</dd>
-          </dl>
-          <button class="primary" id="paradigmBtn" disabled>Shift paradigm</button>
-          <p class="fine" id="paradigmNote"></p>
-        </section>
-        <h3 class="sub">Theorems</h3>
-        <p class="fine pad">Spend axioms on laws that hold in every paradigm that follows.</p>
-        <ul id="theorems"></ul>
-        <h3 class="sub">Stress tests</h3>
-        <p class="fine pad" id="testIntro"></p>
-        <ul id="tests"></ul>
-      </div>
-      <div class="scroll sec" data-sec="root">
-        <section class="shrink escape" aria-labelledby="escapeTitle">
-          <h3 id="escapeTitle">Escape the simulation</h3>
-          <p>Break out to the machine that runs your universe. Axioms, theorems and everything below them reset. You keep root keys, exploits, stress-test rewards, relics and achievements. Every root key adds 100% to all output, for good.</p>
-          <dl class="shrink-stats">
-            <dt>Root keys</dt><dd id="keys">0</dd>
-            <dt>Output bonus</dt><dd id="keyBonus">×1</dd>
-            <dt>Gained on escape</dt><dd id="keyPending">0</dd>
-          </dl>
-          <button class="primary" id="escapeBtn" disabled>Escape</button>
-          <p class="fine" id="escapeNote"></p>
-          <label class="switch" id="autoEscRow" hidden><input type="checkbox" id="autoEsc"><span>Auto-escape when root keys would double</span></label>
-        </section>
-        <h3 class="sub">Exploits</h3>
-        <p class="fine pad">Spend root keys on exploits in the host machine. They survive escapes.</p>
-        <ul id="exploits"></ul>
-        <div id="cosmos" hidden>
-          <section class="shrink recompile" aria-labelledby="recompileTitle">
-            <h3 id="recompileTitle">Recompile reality</h3>
-            <p>Rewrite the physics your simulations run on. Root keys and exploits reset along with everything else. You keep constants, laws, relics and achievements. Every constant adds 100% to all output, for good.</p>
-            <dl class="shrink-stats">
-              <dt>Constants</dt><dd id="consts">0</dd>
-              <dt>Output bonus</dt><dd id="constBonus">×1</dd>
-              <dt>Gained on recompile</dt><dd id="constPending">0</dd>
-            </dl>
-            <button class="primary" id="recompileBtn" disabled>Recompile</button>
-            <p class="fine" id="recompileNote"></p>
-            <label class="switch" id="autoRcRow" hidden><input type="checkbox" id="autoRc"><span>Auto-recompile when constants would grow by half</span></label>
-          </section>
-          <h3 class="sub">Laws of physics</h3>
-          <p class="fine pad">Spend constants to tune the laws. Each level costs twice the last.</p>
-          <ul id="laws"></ul>
-        </div>
-      </div>
-      <div class="scroll sec" data-sec="beyond">
-        <div id="forkWrap">
-          <section class="shrink fork" aria-labelledby="forkTitle">
-            <h3 id="forkTitle">Fork the multiverse</h3>
-            <p>Split reality and keep the branch you like. Constants, laws, root keys and everything below them reset. You keep timelines, branches, resolved paradoxes, relics and achievements. Every timeline adds 300% to all output, and timelines multiply the root keys and constants you gain.</p>
-            <dl class="shrink-stats">
-              <dt>Timelines</dt><dd id="timelines">0</dd>
-              <dt>Output bonus</dt><dd id="tlBonus">×1</dd>
-              <dt>Key and constant gain</dt><dd id="tlGain">×1</dd>
-              <dt>Gained on fork</dt><dd id="tlPending">0</dd>
-            </dl>
-            <button class="primary" id="forkBtn" disabled>Fork</button>
-            <p class="fine" id="forkNote"></p>
-          </section>
-          <h3 class="sub">Branches</h3>
-          <p class="fine pad">Spend timelines on branches of reality. They survive forks.</p>
-          <ul id="branches"></ul>
-        </div>
-        <div id="paraWrap" hidden>
-          <h3 class="sub">Paradoxes</h3>
-          <p class="fine pad">Start a fresh universe under an impossible constraint, as if you had just escaped. Reach the goal, computed since the paradox began, to resolve it for good. You cannot escape, recompile or fork until you resolve or abandon it.</p>
-          <ul id="paradoxes"></ul>
-        </div>
-        <div id="apoWrap" hidden>
-          <section class="shrink apo" aria-labelledby="apoTitle">
-            <h3 id="apoTitle">Become the substrate</h3>
-            <p>Stop running on the machine and become it. Timelines and branches reset with everything else. You keep sparks, echoes, resolved paradoxes, relics and achievements. Every spark adds 500% to all output.</p>
-            <dl class="shrink-stats">
-              <dt>Sparks</dt><dd id="sparks">0</dd>
-              <dt>Output bonus</dt><dd id="sparkBonus">×1</dd>
-              <dt>Gained on apotheosis</dt><dd id="sparkPending">0</dd>
-            </dl>
-            <button class="primary" id="apoBtn" disabled>Apotheosis</button>
-            <p class="fine" id="apoNote"></p>
-          </section>
-          <h3 class="sub">Echoes</h3>
-          <p class="fine pad">Spend sparks on echoes that ring through every universe after. Each level costs three times the last.</p>
-          <ul id="echoes"></ul>
-        </div>
+      <div class="scroll sec" data-sec="prestige">
+        <details class="fold" data-fold="beyond" hidden>
+          <summary><span class="fold-name">Beyond</span><span class="badge" data-badge="beyond"></span><span class="fold-note" data-note="beyond"></span></summary>
+          <div class="fold-body">
+            <div id="forkWrap">
+              <section class="shrink fork" aria-labelledby="forkTitle">
+                <h3 id="forkTitle">Fork the multiverse</h3>
+                <p>Split reality and keep the branch you like. Constants, laws, root keys and everything below them reset. You keep timelines, branches, resolved paradoxes, relics and achievements. Every timeline adds 300% to all output, and timelines multiply the root keys and constants you gain.</p>
+                <dl class="shrink-stats">
+                  <dt>Timelines</dt><dd id="timelines">0</dd>
+                  <dt>Output bonus</dt><dd id="tlBonus">×1</dd>
+                  <dt>Key and constant gain</dt><dd id="tlGain">×1</dd>
+                  <dt>Gained on fork</dt><dd id="tlPending">0</dd>
+                </dl>
+                <button class="primary" id="forkBtn" disabled>Fork</button>
+                <p class="fine" id="forkNote"></p>
+              </section>
+              <h3 class="sub">Branches</h3>
+              <p class="fine pad">Spend timelines on branches of reality. They survive forks.</p>
+              <ul id="branches"></ul>
+            </div>
+            <div id="paraWrap" hidden>
+              <h3 class="sub">Paradoxes</h3>
+              <p class="fine pad">Start a fresh universe under an impossible constraint, as if you had just escaped. Reach the goal, computed since the paradox began, to resolve it for good. You cannot escape, recompile or fork until you resolve or abandon it.</p>
+              <ul id="paradoxes"></ul>
+            </div>
+            <div id="apoWrap" hidden>
+              <section class="shrink apo" aria-labelledby="apoTitle">
+                <h3 id="apoTitle">Become the substrate</h3>
+                <p>Stop running on the machine and become it. Timelines and branches reset with everything else. You keep sparks, echoes, resolved paradoxes, relics and achievements. Every spark adds 500% to all output.</p>
+                <dl class="shrink-stats">
+                  <dt>Sparks</dt><dd id="sparks">0</dd>
+                  <dt>Output bonus</dt><dd id="sparkBonus">×1</dd>
+                  <dt>Gained on apotheosis</dt><dd id="sparkPending">0</dd>
+                </dl>
+                <button class="primary" id="apoBtn" disabled>Apotheosis</button>
+                <p class="fine" id="apoNote"></p>
+              </section>
+              <h3 class="sub">Echoes</h3>
+              <p class="fine pad">Spend sparks on echoes that ring through every universe after. Each level costs three times the last.</p>
+              <ul id="echoes"></ul>
+            </div>
+          </div>
+        </details>
+        <details class="fold" data-fold="root" hidden>
+          <summary><span class="fold-name">Root</span><span class="badge" data-badge="root"></span><span class="fold-note" data-note="root"></span></summary>
+          <div class="fold-body">
+            <section class="shrink escape" aria-labelledby="escapeTitle">
+              <h3 id="escapeTitle">Escape the simulation</h3>
+              <p>Break out to the machine that runs your universe. Axioms, theorems and everything below them reset. You keep root keys, exploits, stress-test rewards, relics and achievements. Every root key adds 100% to all output, for good.</p>
+              <dl class="shrink-stats">
+                <dt>Root keys</dt><dd id="keys">0</dd>
+                <dt>Output bonus</dt><dd id="keyBonus">×1</dd>
+                <dt>Gained on escape</dt><dd id="keyPending">0</dd>
+              </dl>
+              <button class="primary" id="escapeBtn" disabled>Escape</button>
+              <p class="fine" id="escapeNote"></p>
+              <label class="switch" id="autoEscRow" hidden><input type="checkbox" id="autoEsc"><span>Auto-escape when root keys would double</span></label>
+            </section>
+            <h3 class="sub">Exploits</h3>
+            <p class="fine pad">Spend root keys on exploits in the host machine. They survive escapes.</p>
+            <ul id="exploits"></ul>
+            <div id="cosmos" hidden>
+              <section class="shrink recompile" aria-labelledby="recompileTitle">
+                <h3 id="recompileTitle">Recompile reality</h3>
+                <p>Rewrite the physics your simulations run on. Root keys and exploits reset along with everything else. You keep constants, laws, relics and achievements. Every constant adds 100% to all output, for good.</p>
+                <dl class="shrink-stats">
+                  <dt>Constants</dt><dd id="consts">0</dd>
+                  <dt>Output bonus</dt><dd id="constBonus">×1</dd>
+                  <dt>Gained on recompile</dt><dd id="constPending">0</dd>
+                </dl>
+                <button class="primary" id="recompileBtn" disabled>Recompile</button>
+                <p class="fine" id="recompileNote"></p>
+                <label class="switch" id="autoRcRow" hidden><input type="checkbox" id="autoRc"><span>Auto-recompile when constants would grow by half</span></label>
+              </section>
+              <h3 class="sub">Laws of physics</h3>
+              <p class="fine pad">Spend constants to tune the laws. Each level costs twice the last.</p>
+              <ul id="laws"></ul>
+            </div>
+          </div>
+        </details>
+        <details class="fold" data-fold="theory" hidden>
+          <summary><span class="fold-name">Theory</span><span class="badge" data-badge="theory"></span><span class="fold-note" data-note="theory"></span></summary>
+          <div class="fold-body">
+            <section class="shrink paradigm" aria-labelledby="paradigmTitle">
+              <h3 id="paradigmTitle">Paradigm shift</h3>
+              <p>Rewrite computer science from its axioms. Everything resets, photomasks, perks and process nodes included. You keep axioms, theorems, stress-test rewards and achievements. Every axiom adds 50% to all output, for good.</p>
+              <dl class="shrink-stats">
+                <dt>Axioms</dt><dd id="axioms">0</dd>
+                <dt>Output bonus</dt><dd id="axBonus">+0%</dd>
+                <dt>Gained on shift</dt><dd id="axPending">0</dd>
+              </dl>
+              <button class="primary" id="paradigmBtn" disabled>Shift paradigm</button>
+              <p class="fine" id="paradigmNote"></p>
+            </section>
+            <h3 class="sub">Theorems</h3>
+            <p class="fine pad">Spend axioms on laws that hold in every paradigm that follows.</p>
+            <ul id="theorems"></ul>
+            <h3 class="sub">Stress tests</h3>
+            <p class="fine pad" id="testIntro"></p>
+            <ul id="tests"></ul>
+          </div>
+        </details>
+        <details class="fold" data-fold="masks">
+          <summary><span class="fold-name">Masks</span><span class="badge" data-badge="masks"></span><span class="fold-note" data-note="masks"></span></summary>
+          <div class="fold-body">
+            <section class="shrink" aria-labelledby="shrinkTitle">
+              <h3 id="shrinkTitle">Node shrink</h3>
+              <p>Retool the fab at a smaller process node. Hardware, cooling, research and workloads reset. You keep photomasks, perks and achievements. Every unspent photomask adds 10% to all output.</p>
+              <dl class="shrink-stats">
+                <dt>Photomasks</dt><dd id="masks">0</dd>
+                <dt>Unspent bonus</dt><dd id="maskBonus">+0%</dd>
+                <dt>Gained on shrink</dt><dd id="pending">0</dd>
+              </dl>
+              <button class="primary" id="shrinkBtn" disabled>Shrink</button>
+              <p class="fine" id="shrinkNote"></p>
+            </section>
+            <h3 class="sub">Perks</h3>
+            <p class="fine pad">Spend photomasks on permanent upgrades. Spent masks no longer add their 10%.</p>
+            <ul id="perks"></ul>
+            <div class="autos" id="autos" hidden>
+              <h3 class="sub">Automation</h3>
+              <label class="switch" id="autoFabRow"><input type="checkbox" id="autoFab"><span>Fab automation</span></label>
+              <label class="switch" id="autoResRow"><input type="checkbox" id="autoRes"><span>Research automation</span></label>
+              <label class="switch" id="autoShrinkRow"><input type="checkbox" id="autoShrink"><span>Auto-shrink when photomasks would double</span></label>
+              <label class="switch" id="autoParRow"><input type="checkbox" id="autoPar"><span>Auto-paradigm when axioms would double</span></label>
+            </div>
+          </div>
+        </details>
       </div>
     </aside>
 

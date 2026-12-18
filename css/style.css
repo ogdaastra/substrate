@@ -460,10 +460,29 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border: 0; bo
 
 /* Tabs: phones only */
 .tabs { display: none; grid-area: tabs; }
+/* A badge is a dot: something new to do. Its text ('new') is for screen readers only. */
 .badge:not(:empty) {
-  display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 4px;
-  font: 600 11px var(--display); color: var(--deep); background: var(--cyan); border-radius: 9px;
+  display: inline-block; width: 8px; height: 8px; margin-left: 5px; vertical-align: middle;
+  font-size: 0; background: var(--cyan); border-radius: 50%;
 }
+
+/* Prestige folds: newest layer first */
+.fold + .fold { border-top: 1px solid var(--line); }
+.fold > summary {
+  display: flex; align-items: center; gap: 6px; padding: 14px 20px; cursor: pointer; list-style: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after {
+  content: ''; flex: none; width: 7px; height: 7px; margin: 0 2px 2px 10px;
+  border: solid var(--dim); border-width: 0 2px 2px 0; rotate: -45deg; transition: rotate 0.2s;
+}
+.fold[open] > summary::after { rotate: 45deg; margin-bottom: 4px; }
+.fold > summary:hover .fold-name { color: var(--ink); }
+.fold-name { font: 600 15px var(--display); letter-spacing: 0.02em; }
+.fold-note { margin-left: auto; font: 600 13px var(--display); color: var(--gold); white-space: nowrap; }
+.fold-body { padding-bottom: 8px; }
+.fold-body > .shrink:first-child, .fold-body > :first-child > .shrink:first-child { margin-top: 2px; }
 
 /* Toasts */
 .toasts {
@@ -649,7 +668,7 @@ dialog.wide { width: min(94vw, 760px); }
     background: rgba(9, 13, 38, 0.9); border-top: 1px solid rgba(155, 123, 255, 0.35);
   }
   .tabs button { position: relative; padding: 10px 0; font: 600 12.5px var(--display); white-space: nowrap; color: var(--dim); border-bottom: 2px solid transparent; }
-  .tabs .badge:not(:empty) { min-width: 13px; height: 13px; font-size: 9px; padding: 0 3px; margin-left: 1px; vertical-align: 6px; }
+  .tabs .badge:not(:empty) { width: 6px; height: 6px; margin-left: 3px; vertical-align: 8px; }
   .tabs button[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--cyan); }
   .stage { padding: 6px 12px 8px; }
   .hint { font-size: 13px; }
@@ -673,7 +692,6 @@ dialog.wide { width: min(94vw, 760px); }
   .splash.nova b { font-size: 38px; }
   .splash.escape b { font-size: 34px; }
   .tabs button { font-size: 12px; }
-  .tabs button .badge:not(:empty) { position: absolute; top: 2px; right: 1px; margin: 0; }
   .top-actions { gap: 4px; }
   #relicCount { display: none; }
   .flat .die-wrap { width: auto; height: 100%; max-width: 100%; }
