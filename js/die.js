@@ -381,7 +381,7 @@ export class Die {
       }
       const a = 1 - f.t / 1.1;
       if (a <= 0) return false;
-      x.font = `600 ${Math.max(12 * this.dpr, cs * 1.3)}px "Chakra Petch", sans-serif`;
+      x.font = `600 ${Math.max(12 * this.dpr, cs * 1.3)}px "Sup Display", "Chakra Petch", sans-serif`;
       x.textAlign = 'center';
       x.fillStyle = `rgba(235,240,255,${a})`;
       x.fillText(f.s, px, py - cs * (1 + f.t * 3.5));
