@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fmt, fmtTime } from '../js/format.js';
 import * as G from '../js/game.js';
-import { GENERATORS, UPGRADES, JOBS, ACHIEVEMENTS, TESTS, MASK_BASE, MASK_POW, AXIOM_BASE, AXIOM_POW, BASE_COOLING, RANK_BONUS, OVERDRIVE, CRIT_MULT, xpNeed, nodeName } from '../js/data.js';
+import {
+  GENERATORS, UPGRADES, JOBS, ACHIEVEMENTS, TESTS, MASK_BASE, MASK_POW, AXIOM_BASE, AXIOM_POW, BASE_COOLING, RANK_BONUS, OVERDRIVE, CRIT_MULT, xpNeed, nodeName,
+  KEY_BASE, KEY_POW, KEY_CAP, CONST_BASE, CONST_POW, RELICS, PITY, FLARE_SECS,
+} from '../js/data.js';
 
 const near = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b));
 const relay = GENERATORS[0].rate, cmos = GENERATORS[1].rate;
@@ -166,7 +169,8 @@ test('paradigm shift trades everything for axioms', () => {
   assert.deepEqual(s.ach, ['node.1']);
   assert.deepEqual(s.tests, ['leaky']);
   assert.ok(s.rank > 0, 'a paradigm shift pays XP');
-  assert.ok(near(G.globalMult(s, Infinity), (1 + 0.5 * 2) * 1.01 * (1 + RANK_BONUS * s.rank)));
+  assert.ok(Object.keys(s.relics).length <= 1, 'a paradigm shift may drop a relic');
+  assert.ok(near(G.globalMult(s, Infinity), (1 + 0.5 * 2) * 1.01 * (1 + RANK_BONUS * s.rank) * (1 + G.relicSum(s, 'prod'))));
   assert.equal(G.paradigm(s), 0);
 });
 
@@ -251,6 +255,7 @@ test('momentum boosts output, drains when idle and fires overdrive', () => {
   G.tick(s, 1, 6000);
   assert.ok(s.mo < 0.5, 'idle drains momentum');
   assert.ok(G.pump(s, 1, 7000), 'full momentum fires overdrive');
+  s.focus = 0; s.relics = {}; // live ticks build focus, and overdrive can drop a relic
   assert.equal(s.mo, 0);
   assert.equal(s.overdrives, 1);
   assert.ok(near(G.totalRate(s, 7001), base * OVERDRIVE.mult));
@@ -337,4 +342,139 @@ test('supernova rays stack a surge with overdrive', () => {
   assert.equal(s.novas, 1);
   assert.ok(G.overdriveLeft(s, 1000) > 0);
   assert.ok(near(G.globalMult(s, 2000) / G.globalMult(s, Infinity), 12 * OVERDRIVE.mult));
+});
+
+test('escape trades the paradigm layer for root keys', () => {
+  const s = G.newState({ esc: KEY_BASE * 2 ** KEY_POW, axioms: 30, axSpent: 5, theorems: ['moore'], paradigms: 4, tests: ['leaky'], ach: ['node.1'] });
+  assert.equal(G.keysFor(s), 2);
+  assert.equal(G.escape(s), 2);
+  assert.equal(s.keys, 2);
+  assert.equal(s.escapes, 1);
+  assert.equal(s.axioms, 0);
+  assert.deepEqual(s.theorems, []);
+  assert.equal(s.esc, 0);
+  assert.deepEqual(s.tests, ['leaky']);
+  assert.deepEqual(s.ach, ['node.1']);
+  assert.equal(G.rootMult(s), 3, 'each key adds 100%');
+  assert.equal(G.escape(s), 0);
+});
+
+test('root keys soften past their cap and nextKeyAt is exact', () => {
+  const s = G.newState({ esc: KEY_BASE * (KEY_CAP * 4) ** KEY_POW });
+  assert.equal(G.keysFor(s), KEY_CAP * 2, 'four times the raw keys past the cap gives twice the keys');
+  for (const esc of [0, KEY_BASE, KEY_BASE * 37 ** KEY_POW, KEY_BASE * 400 ** KEY_POW]) {
+    const t = G.newState({ esc }), next = G.nextKeyAt(t), have = G.keysFor(t);
+    assert.ok(G.keysFor(G.newState({ esc: next })) > have, 'reaching nextKeyAt gains a key');
+    assert.equal(G.keysFor(G.newState({ esc: next * 0.999 })), have, 'just short of it does not');
+  }
+});
+
+test('exploits change the rules', () => {
+  const s = G.newState({ keys: 30 });
+  s.owned.relay = 50;
+  const before = G.genMult(s, GENERATORS[0]);
+  assert.ok(G.buyExploit(s, 'rowhammer'));
+  assert.equal(G.genMult(s, GENERATORS[0]), before * 3, '50 units: +200%');
+  assert.ok(G.buyExploit(s, 'buffer'));
+  assert.ok(near(G.growthOf(s, 'gen'), 1.13));
+  assert.ok(G.buyExploit(s, 'sudo'));
+  assert.ok(['church', 'landauer', 'bootstrap'].every(t => G.hasThm(s, t)));
+  assert.equal(G.freeKeys(s), 30 - 4);
+  assert.equal(G.buyExploit(s, 'sudo'), false);
+  s.esc = KEY_BASE;
+  G.escape(s);
+  assert.ok(G.hasThm(s, 'bootstrap'), 'root shell re-proves its theorems after an escape');
+  assert.ok(G.hasPerk(s, 'autofab'), 'and the bootstrapped toolchain installs automation');
+});
+
+test('kernel module shifts paradigm automatically', () => {
+  const s = G.newState({ keys: 5, exploits: ['kernel'], all: AXIOM_BASE * 2 ** AXIOM_POW });
+  s.auto.paradigm = true;
+  assert.deepEqual(G.autoStep(s), [['paradigm']]);
+  assert.equal(s.axioms, 2);
+});
+
+test('recompile trades root keys for constants and laws', () => {
+  const s = G.newState({ cyc: CONST_BASE * 2 ** CONST_POW, keys: 40, keySpent: 10, exploits: ['rowhammer'], escapes: 6, relics: { flake: 2 } });
+  assert.ok(G.recompileOpen(s));
+  assert.equal(G.recompile(s), 2);
+  assert.equal(s.constants, 2);
+  assert.equal(s.keys, 0);
+  assert.deepEqual(s.exploits, []);
+  assert.equal(s.relics.flake, 2, 'relics survive');
+  assert.ok(near(G.constMult(s), 3));
+  assert.ok(G.buyLaw(s, 'alpha'));
+  assert.ok(near(G.constMult(s), 6));
+  assert.equal(G.buyLaw(s, 'alpha'), false, 'level 2 costs 2, only 1 left');
+  assert.equal(G.lawLv(s, 'alpha'), 1);
+});
+
+test('relics drop by rarity, level up and pity guarantees a legendary', () => {
+  const s = G.newState();
+  const d = G.dropRelic(s, 0, () => 0);
+  assert.equal(RELICS.find(r => r.id === d.id).rarity, 0);
+  assert.ok(d.fresh);
+  const again = G.dropRelic(s, 0, () => 0);
+  assert.equal(again.id, d.id);
+  assert.equal(again.lvl, 2);
+  assert.equal(again.fresh, false);
+  const rarity = d => RELICS.find(r => r.id === d.id).rarity;
+  assert.equal(rarity(G.dropRelic(s, 2, () => 0)), 2, 'minimum rarity holds');
+  s.pity = PITY - 1;
+  assert.ok(rarity(G.dropRelic(s, 0, () => 0)) >= 3, 'pity forces a legendary');
+  assert.equal(s.pity, 0);
+  assert.equal(s.drops.length, 4, 'drops queue for the UI');
+  const base = G.globalMult(s, Infinity);
+  s.relics.flake += 10;
+  assert.ok(near(G.globalMult(s, Infinity) / base, (1 + G.relicSum(s, 'prod')) / (1 + G.relicSum(s, 'prod') - 0.3)));
+});
+
+test('focus builds with attention and drains away from the tab', () => {
+  const s = G.newState();
+  s.owned.relay = 10;
+  const base = G.totalRate(s, Infinity);
+  for (let t = 1; t <= 600; t++) G.tick(s, 1, t * 1000);
+  assert.equal(s.focus, 1, 'ten idle minutes fill focus');
+  assert.ok(near(G.focusMult(s), 2));
+  s.buffs = [];
+  assert.ok(near(G.totalRate(s, 601000), base * 2));
+  assert.ok(near(G.totalRate(s, Infinity), base), 'offline credit ignores focus');
+  G.tick(s, 1, 602000, false);
+  assert.ok(s.focus < 1, 'losing attention drains it');
+  G.tick(s, 300, Infinity);
+  assert.ok(s.focus < 0.1, 'five minutes away nearly empties it');
+});
+
+test('solar flares arrive during live play and fragments pay out', () => {
+  const s = G.newState({ nextFlare: 1, bank: 1000 });
+  s.owned.relay = 10;
+  G.tick(s, 1.5, 5000);
+  assert.equal(s.flares, 1);
+  assert.ok(near(G.flareLeft(s, 5000), FLARE_SECS));
+  const b = s.bank, r = G.collectFlare(s, 6000, 0.99);
+  assert.ok(r.v > 0 && near(s.bank - b, r.v));
+  assert.equal(s.frags, 1);
+  assert.equal(r.relic, null);
+  assert.ok(G.collectFlare(s, 6100, 0).relic, 'a lucky fragment holds a relic');
+});
+
+test('new saves fields survive a round trip, old research ids migrate', () => {
+  const s = G.newState({ keys: 3, exploits: ['sudo', 'bogus'], relics: { flake: 2, nope: 1 }, laws: { alpha: 2 }, ups: ['ruliad'] });
+  const back = G.deserialize(G.serialize(s));
+  assert.equal(back.keys, 3);
+  assert.deepEqual(back.exploits, ['sudo']);
+  assert.deepEqual(back.relics, { flake: 2 });
+  assert.equal(back.laws.alpha, 2);
+  assert.deepEqual(back.ups, ['ruliadnav']);
+  const old = JSON.parse(G.serialize(G.newState({ ever: 5e30 })));
+  delete old.esc; delete old.cyc;
+  assert.equal(G.deserialize(JSON.stringify(old)).esc, 5e30, 'older saves count lifetime compute toward escape');
+});
+
+test('compute never overflows to Infinity', () => {
+  const s = G.newState({ bank: 1e299 });
+  s.owned.zero = 1;
+  s.buffs.push({ type: 'prod', mult: 1e300, until: Infinity });
+  G.tick(s, 1, 1000);
+  assert.ok(Number.isFinite(s.bank) && Number.isFinite(s.ever));
 });

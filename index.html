@@ -31,6 +31,10 @@
         <button class="ghost icon" id="muteBtn" aria-pressed="false" aria-label="Mute sound">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path class="spk" d="M4 9h4l5-4v14l-5-4H4z"/><path class="wave" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M16 9l6 6M22 9l-6 6"/></svg>
         </button>
+        <button class="ghost icon-l" id="relicBtn" aria-label="Relics">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 5-2.7 9H7.7L5 8zM5 8h14M12 3l-2.5 5L12 17l2.5-9z"/></svg>
+          <span id="relicCount">0</span><span class="badge" data-badge="relics"></span>
+        </button>
         <button class="ghost icon-l" id="achBtn" aria-label="Achievements">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 20h8"/></svg>
           <span id="achCount">0</span>
@@ -85,6 +89,11 @@
         <span class="mom-bar" aria-hidden="true"><span id="momFill"></span></span>
         <span class="mom-val" id="momVal">×1.00</span>
       </div>
+      <div class="momentum focus" id="focus" title="Focus builds while this tab stays open, twice as fast while you play. Leave the tab and it drains within minutes.">
+        <span class="mom-label" id="focusLabel">Focus</span>
+        <span class="mom-bar" aria-hidden="true"><span id="focusFill"></span></span>
+        <span class="mom-val" id="focusVal">×1.00</span>
+      </div>
       <section class="thermal" id="thermal" aria-label="Thermals">
         <div class="th-row">
           <span class="th-label">Thermal load</span>
@@ -104,10 +113,11 @@
     <nav class="tabs" id="tabs" aria-label="Sections">
       <button data-sec="gens" aria-pressed="true">Build</button>
       <button data-sec="cool" aria-pressed="false">Cool<span class="badge" data-badge="cool"></span></button>
-      <button data-sec="res" aria-pressed="false">Research<span class="badge" data-badge="res"></span></button>
+      <button data-sec="res" aria-pressed="false" aria-label="Research">Lab<span class="badge" data-badge="res"></span></button>
       <button data-sec="jobs" aria-pressed="false">Jobs<span class="badge" data-badge="jobs"></span></button>
       <button data-sec="masks" aria-pressed="false">Masks<span class="badge" data-badge="masks"></span></button>
       <button data-sec="theory" aria-pressed="false" hidden>Theory<span class="badge" data-badge="theory"></span></button>
+      <button data-sec="root" aria-pressed="false" hidden>Root<span class="badge" data-badge="root"></span></button>
     </nav>
 
     <aside class="panel right" id="rightPanel" aria-label="Lab">
@@ -117,6 +127,7 @@
           <button data-sec="jobs" aria-pressed="false" aria-label="Workloads">Jobs <span class="badge" data-badge="jobs"></span></button>
           <button data-sec="masks" aria-pressed="false">Masks <span class="badge" data-badge="masks"></span></button>
           <button data-sec="theory" aria-pressed="false" hidden>Theory <span class="badge" data-badge="theory"></span></button>
+          <button data-sec="root" aria-pressed="false" hidden>Root <span class="badge" data-badge="root"></span></button>
         </div>
       </div>
       <div class="scroll sec on" data-sec="res">
@@ -149,6 +160,7 @@
           <label class="switch" id="autoFabRow"><input type="checkbox" id="autoFab"><span>Fab automation</span></label>
           <label class="switch" id="autoResRow"><input type="checkbox" id="autoRes"><span>Research automation</span></label>
           <label class="switch" id="autoShrinkRow"><input type="checkbox" id="autoShrink"><span>Auto-shrink when photomasks would double</span></label>
+          <label class="switch" id="autoParRow"><input type="checkbox" id="autoPar"><span>Auto-paradigm when axioms would double</span></label>
         </div>
       </div>
       <div class="scroll sec" data-sec="theory">
@@ -169,6 +181,38 @@
         <h3 class="sub">Stress tests</h3>
         <p class="fine pad" id="testIntro"></p>
         <ul id="tests"></ul>
+      </div>
+      <div class="scroll sec" data-sec="root">
+        <section class="shrink escape" aria-labelledby="escapeTitle">
+          <h3 id="escapeTitle">Escape the simulation</h3>
+          <p>Break out to the machine that runs your universe. Axioms, theorems and everything below them reset. You keep root keys, exploits, stress-test rewards, relics and achievements. Every root key adds 100% to all output, for good.</p>
+          <dl class="shrink-stats">
+            <dt>Root keys</dt><dd id="keys">0</dd>
+            <dt>Output bonus</dt><dd id="keyBonus">×1</dd>
+            <dt>Gained on escape</dt><dd id="keyPending">0</dd>
+          </dl>
+          <button class="primary" id="escapeBtn" disabled>Escape</button>
+          <p class="fine" id="escapeNote"></p>
+        </section>
+        <h3 class="sub">Exploits</h3>
+        <p class="fine pad">Spend root keys on exploits in the host machine. They survive escapes.</p>
+        <ul id="exploits"></ul>
+        <div id="cosmos" hidden>
+          <section class="shrink recompile" aria-labelledby="recompileTitle">
+            <h3 id="recompileTitle">Recompile reality</h3>
+            <p>Rewrite the physics your simulations run on. Root keys and exploits reset along with everything else. You keep constants, laws, relics and achievements. Every constant adds 100% to all output, for good.</p>
+            <dl class="shrink-stats">
+              <dt>Constants</dt><dd id="consts">0</dd>
+              <dt>Output bonus</dt><dd id="constBonus">×1</dd>
+              <dt>Gained on recompile</dt><dd id="constPending">0</dd>
+            </dl>
+            <button class="primary" id="recompileBtn" disabled>Recompile</button>
+            <p class="fine" id="recompileNote"></p>
+          </section>
+          <h3 class="sub">Laws of physics</h3>
+          <p class="fine pad">Spend constants to tune the laws. Each level costs twice the last.</p>
+          <ul id="laws"></ul>
+        </div>
       </div>
     </aside>
 
@@ -192,6 +236,16 @@
         <button type="button" class="ghost danger" id="resetBtn">Wipe save</button>
         <button class="ghost" value="close">Close</button>
       </div>
+    </form>
+  </dialog>
+
+  <dialog id="relicDlg" class="wide">
+    <form method="dialog" class="dlg">
+      <div class="dlg-head"><h2>Relics</h2><span class="ach-sum" id="relicSum"></span></div>
+      <p class="fine">Relics drop from cosmic rays, solar flares, directive streaks, overdrive and prestige. Duplicates raise a relic's level. They survive every reset, recompiles included.</p>
+      <p class="fine" id="relicPity"></p>
+      <ul class="relic-grid" id="relicGrid"></ul>
+      <div class="dlg-actions"><button class="ghost" value="close">Close</button></div>
     </form>
   </dialog>
 

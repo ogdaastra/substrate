@@ -518,6 +518,48 @@ dialog.wide { width: min(94vw, 760px); }
 .ach-item.got .ach-gem { border: 0; background: var(--film); box-shadow: 0 0 10px rgba(242, 196, 107, 0.6); }
 .ach-item.got .ach-text b { color: var(--ink); }
 
+/* Relics */
+.relic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; max-height: min(60vh, 560px); overflow-y: auto; padding-right: 4px; scrollbar-width: thin; }
+.relic { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; background: rgba(140, 160, 255, 0.05); clip-path: var(--chamfer); opacity: 0.6; }
+.relic-gem { flex: none; width: 16px; height: 16px; margin-top: 2px; clip-path: polygon(50% 0, 100% 38%, 80% 100%, 20% 100%, 0 38%); background: rgba(140, 160, 255, 0.25); }
+.relic-rar { font: 600 11px var(--display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--rc); }
+.relic.got { opacity: 1; background: linear-gradient(120deg, color-mix(in srgb, var(--rc) 22%, transparent), rgba(14, 19, 52, 0.3)); }
+.relic.got .relic-gem { background: var(--rc); box-shadow: 0 0 12px var(--rc); filter: drop-shadow(0 0 6px var(--rc)); }
+.relic.got .ach-text b { color: var(--ink); }
+#relicBtn .badge:not(:empty) { background: var(--rose); }
+.toast.relic::before { background: #B7C3E0; box-shadow: 0 0 14px #B7C3E0; }
+.toast.relic strong { color: #DDE4F7; }
+.toast.relic.r1::before { background: #5EB8FF; box-shadow: 0 0 14px #5EB8FF; }
+.toast.relic.r1 strong { color: #8FD0FF; }
+.toast.relic.r2::before { background: #B67BFF; box-shadow: 0 0 14px #B67BFF; }
+.toast.relic.r2 strong { color: #D2ADFF; }
+.splash.relic b { color: var(--c); text-shadow: 0 0 30px var(--c), 0 0 6px #fff; }
+.splash.relic span { color: var(--ink); }
+
+/* Focus meter: a cool counterpart to momentum */
+.momentum.focus .mom-bar span { background: linear-gradient(90deg, #3E7BFF, var(--cyan) 70%, #E6FFFB); }
+.momentum.focus .mom-val { color: var(--cyan); }
+.momentum.focus.full { color: var(--cyan); }
+.momentum.focus.full .mom-bar span { box-shadow: 0 0 14px var(--cyan); animation: focus-glow 1.6s ease-in-out infinite alternate; }
+@keyframes focus-glow { to { filter: brightness(1.35); } }
+
+/* Solar flares */
+.buff.flare { background: linear-gradient(90deg, #FF7850, var(--gold)); box-shadow: 0 0 28px rgba(255, 120, 80, 0.7); animation: od-pulse 0.5s ease-in-out infinite alternate; }
+.splash.flare b { color: #FFD9C9; }
+
+/* Escape and recompile */
+.escape { background: linear-gradient(140deg, rgba(122, 240, 255, 0.2), rgba(198, 255, 122, 0.08) 65%, rgba(155, 123, 255, 0.1)); }
+.recompile { background: linear-gradient(140deg, rgba(255, 230, 168, 0.2), rgba(255, 94, 138, 0.1) 60%, rgba(122, 240, 255, 0.08)); }
+.exp .perk-cost { color: #7AF0FF; }
+.exp.can::before { background: #7AF0FF; box-shadow: 0 0 12px #7AF0FF; }
+.exp.can:hover { background: rgba(122, 240, 255, 0.08); }
+.law .perk-cost { color: #FFE6A8; }
+.law.can::before { background: #FFE6A8; box-shadow: 0 0 12px #FFE6A8; }
+.law.can:hover { background: rgba(255, 230, 168, 0.08); }
+.law-lv { margin-left: 6px; font-size: 12px; color: var(--gold); }
+.perk.law:not(.can):not(.own) { opacity: 0.65; }
+.splash.escape b { background: linear-gradient(100deg, #7AF0FF, #C6FF7A 50%, #FFE6A8); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 18px rgba(122, 240, 255, 0.8)); font-size: 52px; }
+
 /* Phones: the chip stays pinned on top, panels scroll underneath it */
 @media (max-width: 820px) {
   .app {
@@ -583,6 +625,11 @@ dialog.wide { width: min(94vw, 760px); }
   .splash { top: 38%; }
   .splash b { font-size: 30px; }
   .splash.nova b { font-size: 38px; }
+  .splash.escape b { font-size: 34px; }
+  .tabs button { font-size: 12px; }
+  .tabs button .badge:not(:empty) { position: absolute; top: 2px; right: 1px; margin: 0; }
+  .top-actions { gap: 4px; }
+  #relicCount { display: none; }
   .flat .die-wrap { width: auto; height: 100%; max-width: 100%; }
 }
 

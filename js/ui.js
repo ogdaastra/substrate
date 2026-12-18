@@ -1,4 +1,7 @@
-import { GENERATORS, UPGRADES, COOLERS, JOBS, PERKS, ACHIEVEMENTS, THEOREMS, TESTS, AXIOM_BASE, AXIOM_BONUS, RANK_BONUS, MOMENTUM_BONUS, OVERDRIVE, COMBO_STEP, COMBO_CAP, xpNeed, rankTitle, nodeName } from './data.js';
+import {
+  GENERATORS, UPGRADES, COOLERS, JOBS, PERKS, ACHIEVEMENTS, THEOREMS, TESTS, AXIOM_BASE, AXIOM_BONUS, RANK_BONUS, MOMENTUM_BONUS, COMBO_STEP, COMBO_CAP,
+  EXPLOITS, KEY_BASE, LAWS, CONST_BASE, lawCost, RELICS, RARITY, PITY, xpNeed, rankTitle, nodeName,
+} from './data.js';
 import * as G from './game.js';
 import { fmt, fmtTime } from './format.js';
 
@@ -14,7 +17,18 @@ const REWARD = {
   click: (j, lv) => `Manual execution +${pct(j.amount)} per completion. Now +${pct(j.amount * lv)}.`,
   payout: j => `Pays ${j.amount}× its size in FLOP when it finishes.`,
   mask: () => 'Each completion grants a photomask.',
+  axiom: (j, lv) => `Each completion grants an axiom. ${lv} so far.`,
 };
+
+// What a relic does at a given level.
+const RELIC_FX = {
+  prod: v => `All output +${pct(v)}`, click: v => `Manual execution +${pct(v)}`, cool: v => `All cooling +${pct(v)}`,
+  dir: v => `Directive rewards +${pct(v)}`, mo: v => `Momentum fills ${pct(v)} faster`, ray: v => `Cosmic rays ${pct(v)} more often`,
+  job: v => `Workloads progress ${pct(v)} faster`, offline: v => `Offline earnings cap +${v}h`, mask: v => `Photomasks gained +${pct(v)}`,
+  crit: v => `Critical chance +${(v * 100).toFixed(1)} points`, od: v => `Overdrive +${v}s`, luck: v => `Relics drop ${pct(v)} more often`,
+  ax: v => `Axioms gained +${pct(v)}`, focus: v => `Focus builds ${pct(v)} faster`, key: v => `Root keys gained +${pct(v)}`,
+};
+export const relicFx = (r, lvl) => RELIC_FX[r.kind](+(r.per * lvl).toPrecision(4));
 
 // Shared row markup for anything bought in quantity: hardware and cooling.
 const rowHTML = (cls, x, i, color) => `
@@ -37,7 +51,7 @@ const COOL_COLORS = ['#9FB4FF', '#7FC8FF', '#5EE0D6', '#62C9F0', '#8AA8FF', '#B3
 export class UI {
   constructor(state, hooks) {
     this.s = state; this.h = hooks; this.amt = 1; this.upKey = null; this.upEls = []; this.jobKey = null; this.perkKey = null;
-    this.left = 'gens'; this.right = 'res'; this.splashes = []; this.splashOn = false;
+    this.left = 'gens'; this.right = 'res'; this.splashes = []; this.splashOn = false; this.seenRelics = Object.keys(state.relics).length;
     $('gens').innerHTML = GENERATORS.map((g, i) => rowHTML('', g, i, g.color)).join('') + '<li class="mystery" id="mystery"></li>';
     $('coolers').innerHTML = COOLERS.map((k, i) => rowHTML('cooler', k, i, COOL_COLORS[i])).join('') + '<li class="mystery" id="coolMystery"></li>';
     this.rows = rowRefs('#gens .gen', GENERATORS);
@@ -47,7 +61,7 @@ export class UI {
     this.select('gens');
   }
 
-  setState(s) { this.s = s; this.upKey = this.jobKey = this.perkKey = this.thmKey = this.testKey = null; }
+  setState(s) { this.s = s; this.seenRelics = Object.keys(s.relics).length; this.upKey = this.jobKey = this.perkKey = this.thmKey = this.testKey = this.exKey = this.lawKey = null; }
 
   // Desktop shows one section per side panel; phones show one section in total.
   select(sec) {
@@ -80,6 +94,12 @@ export class UI {
     $('jobs').addEventListener('click', e => { const b = e.target.closest('.job-toggle'); if (b) h.toggleJob(b.dataset.id); });
     $('perks').addEventListener('click', e => { const b = e.target.closest('.perk'); if (b) h.buyPerk(b.dataset.id); });
     $('theorems').addEventListener('click', e => { const b = e.target.closest('.perk'); if (b) h.buyTheorem(b.dataset.id); });
+    $('exploits').addEventListener('click', e => { const b = e.target.closest('.perk'); if (b) h.buyExploit(b.dataset.id); });
+    $('laws').addEventListener('click', e => { const b = e.target.closest('.perk'); if (b) h.buyLaw(b.dataset.id); });
+    $('escapeBtn').addEventListener('click', () => h.escape());
+    $('recompileBtn').addEventListener('click', () => h.recompile());
+    $('autoPar').addEventListener('change', e => h.setAuto('paradigm', e.target.checked));
+    $('relicBtn').addEventListener('click', () => { this.seenRelics = Object.keys(this.s.relics).length; this.fillRelics(); $('relicDlg').showModal(); h.ui(); });
     $('tests').addEventListener('click', e => { const b = e.target.closest('[data-test]'); if (b) h.test(b.dataset.test); });
     $('paradigmBtn').addEventListener('click', () => h.paradigm());
     $('autoShrink').addEventListener('change', e => h.setAuto('shrink', e.target.checked));
@@ -229,12 +249,12 @@ export class UI {
           <span class="up-desc">${k.desc}</span></button></li>`;
       }).join('');
     }
-    const af = s.perks.includes('autofab'), ar = s.perks.includes('autores'), as = G.hasThm(s, 'halting');
-    $('autos').hidden = !af && !ar && !as;
-    $('autoFabRow').hidden = !af; $('autoResRow').hidden = !ar; $('autoShrinkRow').hidden = !as;
-    $('autoFab').checked = s.auto.fab; $('autoRes').checked = s.auto.res; $('autoShrink').checked = s.auto.shrink;
+    const af = s.perks.includes('autofab'), ar = s.perks.includes('autores'), as = G.autoShrinkOpen(s), ap = G.hasEx(s, 'kernel');
+    $('autos').hidden = !af && !ar && !as && !ap;
+    $('autoFabRow').hidden = !af; $('autoResRow').hidden = !ar; $('autoShrinkRow').hidden = !as; $('autoParRow').hidden = !ap;
+    $('autoFab').checked = s.auto.fab; $('autoRes').checked = s.auto.res; $('autoShrink').checked = s.auto.shrink; $('autoPar').checked = s.auto.paradigm;
 
-    const theory = this.theory(now);
+    const theory = this.theory(now), root = this.root();
     const perkReady = PERKS.some(k => !s.perks.includes(k.id) && free >= k.cost);
 
     // Thermals
@@ -256,10 +276,17 @@ export class UI {
     this.badge('masks', p >= 1 ? `+${p}` : perkReady ? '!' : '');
     this.badge('cool', th.throttle < 1 && coolBuyable ? '!' : '');
     this.badge('theory', theory);
+    this.badge('root', root);
     $('achCount').textContent = `${s.ach.length}/${ACHIEVEMENTS.length}`;
+    const found = Object.keys(s.relics).length;
+    $('relicCount').textContent = `${found}/${RELICS.length}`;
+    $('relicBtn').hidden = found === 0;
+    this.badge('relics', found > (this.seenRelics ?? found) ? 'new' : '');
 
     const t = TESTS.find(x => x.id === s.test);
+    const fl = G.flareLeft(s, now);
     const bk = (t ? `<span class="buff test">Stress test: ${t.name}, ${pct(Math.min(1, s.run / t.goal))} of goal</span>` : '')
+      + (fl > 0 ? `<span class="buff flare">Solar flare, ${Math.ceil(fl)}s</span>` : '')
       + s.buffs.filter(b => b.until > now && !b.hide).map(b => `<span class="buff${b.od ? ' od' : ''}">${b.name} ×${b.mult}, ${Math.ceil((b.until - now) / 1000)}s</span>`).join('');
     if (bk !== this.lastBuffs) { this.lastBuffs = bk; $('buffs').innerHTML = bk; }
     this.engage(now);
@@ -288,8 +315,14 @@ export class UI {
     mom.classList.toggle('od', od > 0);
     document.body.classList.toggle('overdrive', od > 0);
     set('momLabel', od > 0 ? 'Overdrive' : 'Momentum');
-    $('momFill').style.transform = `scaleX(${od > 0 ? od / OVERDRIVE.secs : s.mo})`;
-    set('momVal', od > 0 ? `×${OVERDRIVE.mult} · ${Math.ceil(od)}s` : `×${(1 + MOMENTUM_BONUS * s.mo).toFixed(2)}`);
+    $('momFill').style.transform = `scaleX(${od > 0 ? Math.min(1, od / G.odSecs(s)) : s.mo})`;
+    set('momVal', od > 0 ? `×${G.odMult(s)} · ${Math.ceil(od)}s` : `×${(1 + MOMENTUM_BONUS * s.mo).toFixed(2)}`);
+
+    const full = s.focus >= 0.999, foc = $('focus');
+    foc.classList.toggle('full', full);
+    $('focusFill').style.transform = `scaleX(${s.focus / 1})`;
+    set('focusLabel', full ? 'Full focus' : 'Focus');
+    set('focusVal', `×${G.focusMult(s).toFixed(2)}`);
   }
 
   // Combo counter over the chip. It fades once the chain breaks.
@@ -389,6 +422,73 @@ export class UI {
     return p >= 1 ? `+${p}` : thmReady ? '!' : '';
   }
 
+  // Escape and recompile, exploits and laws. Returns the tab's badge text.
+  root() {
+    const s = this.s, open = s.escapes > 0 || s.recompiles > 0 || s.esc >= KEY_BASE / 1e4;
+    for (const el of document.querySelectorAll('[data-sec="root"]:not(.sec)')) el.hidden = !open;
+    if (!open) { if (this.right === 'root') this.select('res'); return ''; }
+    const p = G.keysFor(s), free = G.freeKeys(s);
+    $('keys').textContent = `${s.keys.toLocaleString()} (${free.toLocaleString()} unspent)`;
+    $('keyBonus').textContent = `×${fmt(G.rootMult(s))}`;
+    $('keyPending').textContent = p.toLocaleString();
+    $('escapeBtn').disabled = p < 1 || !!s.test;
+    $('escapeNote').textContent = s.test ? 'Finish or abandon the stress test before you escape.' : p < 1
+      ? `The first root key needs ${fmt(KEY_BASE, 'FLOP')} computed since your last escape. You are at ${fmt(s.esc, 'FLOP')}.`
+      : `Next root key at ${fmt(G.nextKeyAt(s), 'FLOP')} computed since your last escape.${p >= 12 ? ' Past 12 keys, gains slow to the square root.' : ''}`;
+    const xkey = s.exploits.join() + '|' + free;
+    if (xkey !== this.exKey) {
+      this.exKey = xkey;
+      $('exploits').innerHTML = EXPLOITS.map(x => {
+        const own = s.exploits.includes(x.id), can = !own && free >= x.cost;
+        return `<li><button class="perk exp${own ? ' own' : can ? ' can' : ''}" data-id="${x.id}"${own ? ' aria-disabled="true"' : ''}>
+          <span class="up-top"><span>${x.name}</span><span class="perk-cost">${own ? 'Running' : `${x.cost} key${x.cost > 1 ? 's' : ''}`}</span></span>
+          <span class="up-desc">${x.desc}</span></button></li>`;
+      }).join('');
+    }
+    const exReady = EXPLOITS.some(x => !s.exploits.includes(x.id) && free >= x.cost);
+
+    const cos = G.recompileOpen(s);
+    $('cosmos').hidden = !cos;
+    let lawReady = false, c = 0;
+    if (cos) {
+      c = G.constantsFor(s);
+      const cf = G.freeConstants(s);
+      $('consts').textContent = `${s.constants.toLocaleString()} (${cf.toLocaleString()} unspent)`;
+      $('constBonus').textContent = `×${fmt(G.constMult(s))}`;
+      $('constPending').textContent = c.toLocaleString();
+      $('recompileBtn').disabled = c < 1 || !!s.test;
+      $('recompileNote').textContent = c < 1
+        ? `The first constant needs ${fmt(CONST_BASE, 'FLOP')} computed since your last recompile. You are at ${fmt(s.cyc, 'FLOP')}.`
+        : `Next constant at ${fmt(G.nextConstAt(s), 'FLOP')} computed since your last recompile.`;
+      const lkey = JSON.stringify(s.laws) + '|' + cf;
+      if (lkey !== this.lawKey) {
+        this.lawKey = lkey;
+        $('laws').innerHTML = LAWS.map(l => {
+          const lv = G.lawLv(s, l.id), maxed = l.max && lv >= l.max, cost = lawCost(l, lv), can = !maxed && cf >= cost;
+          return `<li><button class="perk law${can ? ' can' : ''}${maxed ? ' own' : ''}" data-id="${l.id}"${maxed ? ' aria-disabled="true"' : ''}>
+            <span class="up-top"><span>${l.name} <span class="law-lv">${lv ? `Level ${lv}` : ''}</span></span><span class="perk-cost">${maxed ? 'Maxed' : `${cost.toLocaleString()} constant${cost > 1 ? 's' : ''}`}</span></span>
+            <span class="up-desc">${l.desc}</span></button></li>`;
+        }).join('');
+      }
+      lawReady = LAWS.some(l => !(l.max && G.lawLv(s, l.id) >= l.max) && cf >= lawCost(l, G.lawLv(s, l.id)));
+    }
+    return p >= 1 && p >= s.keys ? `+${p}` : c >= 1 && c >= s.constants ? `+${c}` : exReady || lawReady ? '!' : '';
+  }
+
+  fillRelics() {
+    const s = this.s, found = RELICS.filter(r => s.relics[r.id]).length;
+    $('relicSum').textContent = `${found} of ${RELICS.length} found`;
+    $('relicPity').textContent = `A legendary or better is guaranteed within ${PITY - s.pity} more drop${PITY - s.pity === 1 ? '' : 's'}.`;
+    $('relicGrid').innerHTML = RELICS.map(r => {
+      const lv = s.relics[r.id] || 0, rar = RARITY[r.rarity];
+      return `<li class="relic${lv ? ' got' : ''}" style="--rc:${rar.color}">
+        <span class="relic-gem" aria-hidden="true"></span>
+        <span class="ach-text"><b>${lv ? r.name : 'Undiscovered'}</b><span class="relic-rar">${rar.name}${lv ? ` · Level ${lv}` : ''}</span>
+        <span>${lv ? `${relicFx(r, lv)}. ${r.blurb}` : `Effect: ${relicFx(r, 1).toLowerCase()} per level.`}</span></span>
+      </li>`;
+    }).join('');
+  }
+
   badge(k, v) {
     // Keep badges to a few characters: 17147 becomes 17k.
     v = String(v).replace(/\d{4,}/, d => (d.length > 6 ? `${d.slice(0, d.length - 6)}M` : `${d.slice(0, d.length - 3)}k`));
@@ -419,6 +519,12 @@ export class UI {
       ['Axioms', `${s.axioms} (${G.freeAxioms(s)} unspent)`],
       ['Stress tests passed', `${s.tests.length} of ${TESTS.length}`],
       ['Achievements', `${s.ach.length} of ${ACHIEVEMENTS.length} (+${pct(s.ach.length * G.achBonus(s))})`],
+      ['Focus', `×${G.focusMult(s).toFixed(2)}`],
+      ['Relics', `${Object.keys(s.relics).length} of ${RELICS.length}, ${Object.values(s.relics).reduce((a, b) => a + b, 0)} drops`],
+      ['Solar flares', `${s.flares.toLocaleString()} (${s.frags.toLocaleString()} fragments caught)`],
+      ...(s.escapes || s.keys ? [['Escapes and root keys', `${s.escapes.toLocaleString()} · ${s.keys.toLocaleString()} keys (×${fmt(G.rootMult(s))})`],
+        ['Computed since escape', fmt(s.esc, 'FLOP')]] : []),
+      ...(s.recompiles || s.constants ? [['Recompiles and constants', `${s.recompiles.toLocaleString()} · ${s.constants.toLocaleString()} constants (×${fmt(G.constMult(s))})`]] : []),
     ];
     $('statList').innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
     $('saveText').value = '';
