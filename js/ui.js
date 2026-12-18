@@ -551,7 +551,7 @@ export class UI {
     t.className = `toast ${kind}`;
     t.append(Object.assign(document.createElement('strong'), { textContent: title }), Object.assign(document.createElement('span'), { textContent: text }));
     $('toasts').append(t);
-    while ($('toasts').children.length > 4) $('toasts').firstChild.remove();
+    while ($('toasts').children.length > 3) $('toasts').firstChild.remove();
     setTimeout(() => t.classList.add('out'), 4500);
     setTimeout(() => t.remove(), 5000);
   }
