@@ -8,11 +8,16 @@ import {
 } from './data.js';
 import { relicFx } from './ui.js';
 import { fmt, fmtTime, count } from './format.js';
+import { loadFx, saveFx } from './prefs.js';
 
 const gridFor = node => Math.min(36 + node * 4, 72);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const mobile = matchMedia('(max-width: 820px), (pointer: coarse)').matches;
 const $ = id => document.getElementById(id);
+// localStorage itself can throw when storage is blocked; the prefs helpers handle a null store.
+const store = () => { try { return localStorage; } catch { return null; } };
+// Effects: 'calm' (default) or 'full'. Calm is a look only; nothing in the game changes.
+let fx = loadFx(store());
 const hint = $('hint');
 const HAND_TAU = 2; // seconds the by-hand FLOP/s average remembers
 
@@ -74,7 +79,7 @@ const hooks = {
     scene?.shock(x, y, true);
     if (r.nova) {
       sfx.supernova();
-      scene?.flash('#FFFFFF');
+      scene?.flash('#FFFFFF', true);
       ui.splash('Supernova', r.text, 'nova');
     } else {
       sfx.rayCollect();
@@ -196,7 +201,7 @@ const ui = new UI(s, {
       const k = s.keys;
       G.escape(s);
       info.gain = s.keys - k;
-      if (!scored()) { sfx.escape(); scene?.flash('#7AF0FF'); }
+      if (!scored()) { sfx.escape(); scene?.flash('#7AF0FF', true); }
       if (!quiet()) {
         ui.splash('Escaped', `${count(s.keys)} root key${s.keys > 1 ? 's' : ''} · output ×${fmt(G.rootMult(s))}`, 'escape');
       }
@@ -211,7 +216,7 @@ const ui = new UI(s, {
       const c = s.constants;
       G.recompile(s);
       info.gain = s.constants - c;
-      if (!scored()) { sfx.escape(); scene?.flash('#FFFFFF'); }
+      if (!scored()) { sfx.escape(); scene?.flash('#FFFFFF', true); }
       if (!quiet()) {
         ui.splash('Reality recompiled', `${count(s.constants)} constant${s.constants > 1 ? 's' : ''} · output ×${fmt(G.constMult(s))}`, 'escape');
       }
@@ -242,7 +247,7 @@ const ui = new UI(s, {
       const n = s.timelines;
       G.fork(s);
       info.gain = s.timelines - n;
-      if (!scored()) { sfx.escape(); scene?.flash('#FF6BD5'); }
+      if (!scored()) { sfx.escape(); scene?.flash('#FF6BD5', true); }
       if (!quiet()) {
         ui.splash('Multiverse forked', `${count(s.timelines)} timeline${s.timelines > 1 ? 's' : ''} · output ×${fmt(G.forkMult(s))}`, 'escape');
       }
@@ -257,7 +262,7 @@ const ui = new UI(s, {
       const n = s.sparks;
       G.apotheosis(s);
       info.gain = s.sparks - n;
-      if (!scored()) { sfx.escape(); scene?.flash('#FFFFFF'); }
+      if (!scored()) { sfx.escape(); scene?.flash('#FFFFFF', true); }
       if (!quiet()) {
         ui.splash('Apotheosis', `${count(s.sparks)} spark${s.sparks > 1 ? 's' : ''} · output ×${fmt(G.sparkMult(s))}`, 'escape');
       }
@@ -320,7 +325,7 @@ const ui = new UI(s, {
       const a = s.axioms;
       G.paradigm(s);
       info.gain = s.axioms - a;
-      if (!scored()) { sfx.paradigm(); scene?.flash('#FFFFFF'); }
+      if (!scored()) { sfx.paradigm(); scene?.flash('#FFFFFF', true); }
       restart(`Paradigm shift. Back to ${nodeName(s.node)} with ${s.axioms} axiom${s.axioms > 1 ? 's' : ''}.`);
     });
   },
@@ -340,6 +345,7 @@ const ui = new UI(s, {
   },
   toggleMute() { sfx.setMuted(!sfx.muted); ui.setSound(sfx.muted, sfx.vol); sfx.ui(); },
   setVol(v) { sfx.setVol(v); ui.setSound(sfx.muted, sfx.vol); sfx.ui(); },
+  setFx(v) { fx = v === 'full' ? 'full' : 'calm'; saveFx(store(), fx); applyFx(); sfx.ui(); },
   ui: () => sfx.ui(),
   shrink() {
     const p = G.pendingMasks(s);
@@ -349,7 +355,7 @@ const ui = new UI(s, {
       const m = G.totalMasks(s);
       G.shrink(s);
       info.gain = G.totalMasks(s) - m;
-      if (!scored()) { sfx.shrink(); scene?.flash('#9B7BFF'); }
+      if (!scored()) { sfx.shrink(); scene?.flash('#9B7BFF', true); }
       restart(`Retooled at ${nodeName(s.node)} with ${G.totalMasks(s)} photomasks`);
     });
   },
@@ -375,6 +381,12 @@ const ui = new UI(s, {
 });
 
 ui.setSound(sfx.muted, sfx.vol);
+function applyFx() {
+  document.body.classList.toggle('calm', fx === 'calm');
+  scene?.setCalm(fx === 'calm');
+  ui.setFx(fx);
+}
+applyFx();
 let wasHot = false, lastRank = s.rank, wasOD = false, lastMile = 0;
 const off = G.offline(s, Date.now());
 die.update(s.owned);
@@ -434,25 +446,25 @@ function finished(done) {
 
 // Achievements, automation and thermal warnings run a few times a second, not every frame.
 function slowTick(now) {
-  for (const a of G.checkAchievements(s)) {
-    ui.toast('Achievement unlocked', `${a.name}. ${a.desc}.`, 'ach');
+  const got = G.checkAchievements(s);
+  for (const a of got) {
+    ui.achievement(a.name);
     ui.log(`Achievement: ${a.name}`);
-    sfx.achievement();
-    scene?.flash('#F2C46B');
   }
+  if (got.length) { sfx.achievement(); scene?.flash('#F2C46B'); }
   const px = G.checkParadox(s);
   if (px) {
     ui.splash('Paradox resolved', `${px.name} · ${px.reward}`, 'escape', '#FF6BD5');
     ui.log(`Paradox resolved: ${px.name}`);
     sfx.achievement();
-    scene?.flash('#FF6BD5');
+    scene?.flash('#FF6BD5', true);
   }
   const t = G.checkTest(s);
   if (t) {
     ui.toast('Stress test passed', `${t.name}. ${t.reward}, for good.`, 'ach');
     ui.log(`Stress test passed: ${t.name}`);
     sfx.achievement();
-    scene?.flash('#A0FFCF');
+    scene?.flash('#A0FFCF', true);
   }
   engage(now);
   const bought = G.autoStep(s);
@@ -502,7 +514,7 @@ function relics() {
     const top = d.lvl >= RELIC_MAX ? ' (max)' : '';
     if (r.rarity >= 3 || (d.fresh && r.rarity >= 2)) {
       ui.splash(r.name, `${rar.name} relic${d.fresh ? '' : `, level ${d.lvl}${top}`} · ${fx}`, 'relic', rar.color);
-      scene?.flash(rar.color);
+      scene?.flash(rar.color, true);
     } else ui.toast(`${d.fresh ? 'New relic' : 'Relic'}: ${r.name}`, `${rar.name}${d.fresh ? '' : `, now level ${d.lvl}${top}`}. ${fx}.`, `relic r${r.rarity}`);
     sfx.relic(r.rarity);
     ui.log(`${rar.name} relic: ${r.name}${d.fresh ? '' : ` (level ${d.lvl}${top})`}`);
@@ -530,7 +542,7 @@ function engage(now) {
     ui.splash('New architecture', g.name, 'disc', g.color);
     ui.log(`Discovered: ${lower(g.name)}`);
     sfx.discovery();
-    scene?.flash(g.color);
+    scene?.flash(g.color, true);
   }
   const m = G.checkMilestone(s);
   if (m && now - lastMile > 12000) {

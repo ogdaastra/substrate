@@ -4,7 +4,9 @@ import {
   BRANCHES, PARADOXES, ECHOES, echoCost, FORK_BASE, FORK_CAP, APO_BASE, APO_CAP, OUTCOMES, SUP_SECS,
 } from './data.js';
 import * as G from './game.js';
-import { fmt, fmtTime, short, count } from './format.js';
+import { fmt, fmtTime, count } from './format.js';
+import { ToastPager, toastLine, EventLog } from './notify.js';
+import { loadFolds, saveFolds } from './prefs.js';
 
 const $ = id => document.getElementById(id);
 const UP = Object.fromEntries(UPGRADES.map(u => [u.id, u]));
@@ -16,6 +18,12 @@ const pct = x => `${Math.round(x * 100)}%`;
 // The next prestige step, unless it lies past the ceiling of a double, where it can never arrive.
 const nextStep = (v, what, since) => (v >= G.CEIL ? `No more ${what}s fit under 10³⁰⁰ FLOP.` : `Next ${what} at ${fmt(v, 'FLOP')} computed since your last ${since}.`);
 const set = (id, v) => { const el = $(id); if (el.textContent !== v) el.textContent = v; };
+const tip = (id, v) => { const el = $(id); if (el.title !== v) el.title = v; };
+// A prestige fold's note: +3 axioms.
+const plus = (n, unit) => `+${count(n)} ${unit}${n === 1 ? '' : 's'}`;
+const NO_NOTE = { note: '', dot: false };
+// localStorage itself can throw when storage is blocked.
+const store = () => { try { return localStorage; } catch { return null; } };
 
 const REWARD = {
   mult: (j, lv) => `All output +${pct(j.amount)} per completion. Now +${pct(j.amount * lv)}.`,
@@ -60,7 +68,20 @@ export class UI {
   constructor(state, hooks) {
     this.s = state; this.h = hooks; this.amt = 1; this.upKey = null; this.upEls = []; this.jobKey = null; this.perkKey = null;
     this.left = 'gens'; this.right = 'res'; this.splashes = []; this.splashOn = false; this.seenRelics = Object.keys(state.relics).length;
-    this.hold = false; this.heldToasts = [];
+    this.hold = false; this.events = new EventLog(40);
+    // Prestige folds: which the player left open, which have appeared this session, which are new to them.
+    this.foldEls = [...document.querySelectorAll('details.fold')];
+    this.foldPrefs = loadFolds(store()); this.foldSeen = new Set(); this.fresh = new Set(); this.foldsReady = false;
+    this.pager = new ToastPager({
+      show: item => {
+        const { title, text } = toastLine(item), t = document.createElement('div');
+        t.className = `toast ${item.kind || ''}`;
+        t.append(Object.assign(document.createElement('strong'), { textContent: title }), Object.assign(document.createElement('span'), { textContent: text }));
+        $('toasts').replaceChildren(t);
+      },
+      fade: () => $('toasts').firstElementChild?.classList.add('out'),
+      clear: () => $('toasts').replaceChildren(),
+    });
     $('gens').innerHTML = GENERATORS.map((g, i) => rowHTML('', g, i, g.color)).join('') + '<li class="mystery" id="mystery"></li>';
     $('coolers').innerHTML = COOLERS.map((k, i) => rowHTML('cooler', k, i, COOL_COLORS[i])).join('') + '<li class="mystery" id="coolMystery"></li>';
     this.rows = rowRefs('#gens .gen', GENERATORS);
@@ -78,14 +99,14 @@ export class UI {
   // While a cinematic plays, splashes and toasts wait their turn.
   setHold(on) {
     this.hold = on;
-    if (on) return;
-    for (const a of this.heldToasts.splice(0).slice(-3)) this.toast(...a);
-    if (!this.splashOn && this.splashes.length) this.nextSplash();
+    this.pager.hold(on);
+    if (!on && !this.splashOn && this.splashes.length) this.nextSplash();
   }
 
   // Desktop shows one section per side panel; phones show one section in total.
   select(sec) {
     if (LEFT.includes(sec)) { this.left = sec; this.side = 'left'; } else { this.right = sec; this.side = 'right'; }
+    if (sec === 'prestige') this.fresh.clear();
     const app = document.querySelector('.app');
     app.dataset.side = this.side;
     for (const el of document.querySelectorAll('.sec')) el.classList.toggle('on', el.dataset.sec === (LEFT.includes(el.dataset.sec) ? this.left : this.right));
@@ -110,6 +131,12 @@ export class UI {
     for (const nav of [$('tabs'), ...document.querySelectorAll('.subtabs')]) {
       nav.addEventListener('click', e => { const b = e.target.closest('button[data-sec]'); if (b) { this.select(b.dataset.sec); h.ui(); } });
     }
+    // Only the player's own clicks are remembered; folds opened by the game fire no click.
+    for (const d of this.foldEls) d.firstElementChild.addEventListener('click', () => {
+      const k = d.dataset.fold;
+      this.foldPrefs[k] = !d.open; this.fresh.delete(k);
+      saveFolds(store(), this.foldPrefs);
+    });
     $('ups').addEventListener('click', e => { const b = e.target.closest('.up'); if (b) h.buyUp(b.dataset.id); });
     $('jobs').addEventListener('click', e => { const b = e.target.closest('.job-toggle'); if (b) h.toggleJob(b.dataset.id); });
     $('perks').addEventListener('click', e => { const b = e.target.closest('.perk'); if (b) h.buyPerk(b.dataset.id); });
@@ -138,12 +165,18 @@ export class UI {
     $('shrinkBtn').addEventListener('click', () => h.shrink());
     $('muteBtn').addEventListener('click', () => h.toggleMute());
     $('vol').addEventListener('input', e => h.setVol(+e.target.value));
+    $('fxSeg').addEventListener('click', e => { const b = e.target.closest('button[data-fx]'); if (b) h.setFx(b.dataset.fx); });
     $('statsBtn').addEventListener('click', () => { this.fillStats(); $('stats').showModal(); h.ui(); });
     $('achBtn').addEventListener('click', () => { this.fillAch(); $('achDlg').showModal(); h.ui(); });
     $('exportBtn').addEventListener('click', () => { $('saveText').value = h.exportSave(); $('saveText').select(); });
     $('importBtn').addEventListener('click', () => h.importSave($('saveText').value.trim()));
     $('resetBtn').addEventListener('click', () => h.reset());
     $('dirSkip').addEventListener('click', () => h.skipDir());
+  }
+
+  // Effects segmented control: Calm or Full.
+  setFx(fx) {
+    for (const b of $('fxSeg').children) b.setAttribute('aria-pressed', b.dataset.fx === fx);
   }
 
   setSound(muted, vol) {
@@ -289,8 +322,7 @@ export class UI {
     const load = th.load;
     $('thPct').textContent = pct(load);
     $('thFill').style.transform = `scaleX(${Math.min(1, load / 1.5)})`;
-    $('thHeat').textContent = fmt(th.heat, 'W');
-    $('thCool').textContent = fmt(th.cooling, 'W');
+    tip('thermal', `Heat ${fmt(th.heat, 'W')} · Cooling ${fmt(th.cooling, 'W')}`);
     const state = th.throttle < 1 ? `Throttled to ${pct(th.throttle)}` : load > 0.85 ? 'Running warm' : 'Nominal';
     $('thState').textContent = state;
     $('thermal').dataset.state = th.throttle < 1 ? 'hot' : load > 0.85 ? 'warm' : 'ok';
@@ -299,18 +331,15 @@ export class UI {
     $('clockOut').textContent = `${s.clock.toFixed(2)}×`;
     const coolBuyable = !G.blocked(s, 'cool') && COOLERS.some((k, i) => G.coolerVisible(s, k, i) && G.costOf(k.base, s.cooled[k.id]) <= s.bank);
 
-    this.badge('res', ready || '');
-    this.badge('jobs', idle ? '!' : '');
-    this.badge('masks', p >= 1 ? `+${p}` : perkReady ? '!' : '');
-    this.badge('cool', th.throttle < 1 && coolBuyable ? '!' : '');
-    this.badge('theory', theory);
-    this.badge('root', root);
-    this.badge('beyond', beyond);
+    this.badge('res', ready > 0);
+    this.badge('jobs', idle);
+    this.badge('cool', th.throttle < 1 && coolBuyable);
+    this.badge('prestige', this.syncFolds({ beyond, root, theory, masks: { note: p >= 1 ? plus(p, 'photomask') : '', dot: perkReady } }));
     $('achCount').textContent = `${s.ach.length}/${ACHIEVEMENTS.length}`;
     const found = Object.keys(s.relics).length;
     $('relicCount').textContent = `${found}/${RELICS.length}`;
     $('relicBtn').hidden = found === 0;
-    this.badge('relics', found > (this.seenRelics ?? found) ? 'new' : '');
+    this.badge('relics', found > (this.seenRelics ?? found));
 
     const t = TESTS.find(x => x.id === s.test);
     const fl = G.flareLeft(s, now);
@@ -338,8 +367,9 @@ export class UI {
       set('dirNum', G.dirCount(s, d, now));
       $('dirFill').style.transform = `scaleX(${G.dirProgress(s, d, now)})`;
       const left = 5 - (s.streak % 5);
-      set('dirStreak', s.streak ? `Streak ${s.streak} · ${left === 1 ? 'next one fires overdrive' : `${left} to overdrive`}` : '5 in a row fires overdrive');
-      set('dirReward', `+${fmt(G.dirReward(s, d), 'FLOP')} · ${G.dirXP(s)} XP${s.streak ? ` · ×${G.streakMult(s).toFixed(2)} streak` : ''}`);
+      set('dirStreak', s.streak ? `Streak ${s.streak}` : '');
+      tip('dir', `Reward +${fmt(G.dirReward(s, d), 'FLOP')} and ${G.dirXP(s)} XP. `
+        + (s.streak ? `Streak ${s.streak}, ×${G.streakMult(s).toFixed(2)}: ${left === 1 ? 'the next one fires overdrive' : `${left} more fire overdrive`}.` : 'Five in a row fire overdrive.'));
     }
 
     const od = G.overdriveLeft(s, now), mom = $('mom');
@@ -417,11 +447,11 @@ export class UI {
     $('floats').append(f);
   }
 
-  // Paradigm shift, theorems and stress tests. Returns the tab's badge text.
+  // Paradigm shift, theorems and stress tests. Returns the fold's note and dot.
   theory() {
     const s = this.s, open = G.theoryOpen(s);
-    for (const el of document.querySelectorAll('[data-sec="theory"]:not(.sec)')) el.hidden = !open;
-    if (!open) { if (this.right === 'theory') this.select('res'); return ''; }
+    this.fold('theory').hidden = !open;
+    if (!open) return NO_NOTE;
     const p = G.pendingAxioms(s), free = G.freeAxioms(s);
     $('axioms').textContent = `${s.axioms} (${free} unspent)`;
     $('axBonus').textContent = `+${pct(s.axioms * AXIOM_BONUS)}`;
@@ -464,14 +494,14 @@ export class UI {
     const t = TESTS.find(x => x.id === s.test);
     if (t && $('testBar')) $('testBar').style.transform = `scaleX(${Math.min(1, s.run / t.goal)})`;
     const thmReady = THEOREMS.some(x => !s.theorems.includes(x.id) && free >= x.cost);
-    return p >= 1 ? `+${p}` : thmReady ? '!' : '';
+    return { note: p >= 1 ? plus(p, 'axiom') : '', dot: thmReady };
   }
 
-  // Escape and recompile, exploits and laws. Returns the tab's badge text.
+  // Escape and recompile, exploits and laws. Returns the fold's note and dot.
   root() {
     const s = this.s, open = s.escapes > 0 || s.recompiles > 0 || s.esc >= KEY_BASE / 1e4;
-    for (const el of document.querySelectorAll('[data-sec="root"]:not(.sec)')) el.hidden = !open;
-    if (!open) { if (this.right === 'root') this.select('res'); return ''; }
+    this.fold('root').hidden = !open;
+    if (!open) return NO_NOTE;
     const p = G.keysFor(s), free = G.freeKeys(s);
     $('autoEscRow').hidden = !G.hasBr(s, 'autoesc'); $('autoEsc').checked = s.auto.esc;
     $('autoRcRow').hidden = !G.hasBr(s, 'autorc'); $('autoRc').checked = s.auto.rc;
@@ -519,14 +549,14 @@ export class UI {
       }
       lawReady = LAWS.some(l => !(l.max && G.lawLv(s, l.id) >= l.max) && cf >= lawCost(l, G.lawLv(s, l.id)));
     }
-    return p >= 1 && p >= s.keys ? `+${p}` : c >= 1 && c >= s.constants ? `+${c}` : exReady || lawReady ? '!' : '';
+    return { note: p >= 1 && p >= s.keys ? plus(p, 'root key') : c >= 1 && c >= s.constants ? plus(c, 'constant') : '', dot: exReady || lawReady };
   }
 
-  // Fork, branches, paradoxes, apotheosis and echoes. Returns the tab's badge text.
+  // Fork, branches, paradoxes, apotheosis and echoes. Returns the fold's note and dot.
   beyond() {
     const s = this.s, open = G.forkOpen(s) || G.apoOpen(s) || G.paradoxOpen(s);
-    for (const el of document.querySelectorAll('[data-sec="beyond"]:not(.sec)')) el.hidden = !open;
-    if (!open) { if (this.right === 'beyond') this.select('res'); return ''; }
+    this.fold('beyond').hidden = !open;
+    if (!open) return NO_NOTE;
     const busy = s.test ? 'Finish or abandon the stress test first.' : s.para ? 'Resolve or abandon the paradox first.' : '';
     const p = G.timelinesFor(s), free = G.freeTimelines(s);
     $('timelines').textContent = `${count(s.timelines)} (${count(free)} unspent)`;
@@ -598,7 +628,7 @@ export class UI {
       }
       echoReady = ECHOES.some(e => !(e.max && G.echoLv(s, e.id) >= e.max) && sf >= echoCost(e, G.echoLv(s, e.id)));
     }
-    return p >= 1 && p >= s.timelines && !busy ? `+${p}` : sp >= 1 && sp >= s.sparks && !busy ? `+${sp}` : brReady || echoReady ? '!' : '';
+    return { note: p >= 1 && p >= s.timelines && !busy ? plus(p, 'timeline') : sp >= 1 && sp >= s.sparks && !busy ? plus(sp, 'spark') : '', dot: brReady || echoReady };
   }
 
   fillRelics() {
@@ -615,10 +645,35 @@ export class UI {
     }).join('');
   }
 
-  badge(k, v) {
-    // Keep badges to a few characters: 17147 becomes 17k.
-    v = String(v).replace(/\d+(\.\d+)?(e\+\d+)?/, n => short(Number(n)));
+  // A badge is a dot: its text is 'new' for screen readers and hidden by the style.
+  badge(k, on) {
+    const v = on ? 'new' : '';
     for (const el of document.querySelectorAll(`[data-badge="${k}"]`)) if (el.textContent !== v) el.textContent = v;
+  }
+
+  fold(k) { return this.foldEls.find(d => d.dataset.fold === k); }
+
+  // Prestige folds run newest first and show only unlocked layers. On its first appearance this session a fold
+  // opens as the player left it, or else only if it is the newest. A layer that unlocks mid-session is new to
+  // the player and keeps a dot until they next open Prestige or touch it. Returns whether Prestige gets a dot.
+  syncFolds(layers) {
+    let any = false, newest = true;
+    for (const d of this.foldEls) {
+      const k = d.dataset.fold;
+      if (d.hidden) continue;
+      if (!this.foldSeen.has(k)) {
+        this.foldSeen.add(k);
+        d.open = this.foldPrefs[k] ?? newest;
+        if (this.foldsReady) this.fresh.add(k);
+      }
+      newest = false;
+      const { note, dot } = layers[k], mark = !note && (dot || this.fresh.has(k)), n = d.querySelector('[data-note]');
+      if (n.textContent !== note) n.textContent = note;
+      this.badge(k, mark);
+      any ||= !!note || mark;
+    }
+    this.foldsReady = true;
+    return any;
   }
 
   fillStats() {
@@ -657,6 +712,11 @@ export class UI {
       ['Superpositions collapsed', count(s.sups)],
     ];
     $('statList').innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
+    $('history').replaceChildren(...this.events.list().map(({ msg, t }) => {
+      const li = document.createElement('li');
+      li.append(Object.assign(document.createElement('span'), { className: 'when', textContent: `${fmtTime((now - t) / 1000)} ago` }), ` ${msg}`);
+      return li;
+    }));
     $('saveText').value = '';
   }
 
@@ -669,21 +729,11 @@ export class UI {
     }).join('');
   }
 
-  log(msg) {
-    const el = document.createElement('span');
-    el.textContent = msg;
-    $('log').prepend(el);
-    while ($('log').children.length > 4) $('log').lastChild.remove();
-  }
+  // The event history, read in the Stats dialog.
+  log(msg) { this.events.add(msg); }
 
-  toast(title, text, kind = '') {
-    if (this.hold) { this.heldToasts.push([title, text, kind]); return; }
-    const t = document.createElement('div');
-    t.className = `toast ${kind}`;
-    t.append(Object.assign(document.createElement('strong'), { textContent: title }), Object.assign(document.createElement('span'), { textContent: text }));
-    $('toasts').append(t);
-    while ($('toasts').children.length > 3) $('toasts').firstChild.remove();
-    setTimeout(() => t.classList.add('out'), 4500);
-    setTimeout(() => t.remove(), 5000);
-  }
+  // Pop-ups go through the pager: one at a time, achievements that arrive together share a line.
+  toast(title, text, kind = '') { this.pager.push({ title, text, kind }); }
+
+  achievement(name) { this.pager.push({ kind: 'ach', names: [name] }); }
 }

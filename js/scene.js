@@ -11,7 +11,7 @@ const FACE_Z = 0.0255, PKG = 1.3, PKG_TOP = -0.01, WAFER_Z = -2.6, R_MIN = 0.78,
 
 const WAFER_VERT = `varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 const WAFER_FRAG = `
-uniform float uTime, uPitch, uShift, uR;
+uniform float uTime, uPitch, uShift, uR, uCalm;
 varying vec2 vP;
 vec3 film(float t){ return 0.5 + 0.5 * cos(6.28318 * (t + vec3(0.0, 0.33, 0.67))); }
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -26,10 +26,11 @@ void main(){
   float h = hash(id);
   float inside = step(length((id + 0.5) * uPitch) + uPitch * 0.75, uR * 0.965);
   float ang = atan(vP.y, vP.x);
-  vec3 c = film(r * 1.5 + 0.09 * sin(ang * 2.0 + uTime * 0.12) + uShift * 0.4 + h * 0.07);
+  // Calm blends the rainbow film toward one cool tint.
+  vec3 c = mix(film(r * 1.5 + 0.09 * sin(ang * 2.0 + uTime * 0.12) + uShift * 0.4 + h * 0.07), vec3(0.60, 0.65, 0.90), uCalm);
   float edge = smoothstep(0.955, 1.0, r);
   vec3 col = c * (0.004 + inside * (0.006 + lane * 0.04)) + c * edge * 0.08;
-  col += c * inside * (1.0 - lane) * step(0.965, h) * (0.025 + 0.025 * sin(uTime * 1.7 + h * 60.0));
+  col += c * inside * (1.0 - lane) * step(0.965, h) * (0.025 + 0.025 * sin(uTime * 1.7 + h * 60.0)) * (1.0 - 0.7 * uCalm);
   col *= 1.0 - 0.5 * r * r;
   gl_FragColor = vec4(col, 1.0);
 }`;
@@ -39,7 +40,7 @@ void main(){
 const DUST_VERT = `
 attribute vec4 aSeed;
 attribute vec3 color;
-uniform float uFlow, uScale;
+uniform float uFlow, uScale, uCalm;
 varying vec3 vColor; varying float vFade, vBokeh;
 void main(){
   float span = ${(R_MAX - R_MIN).toFixed(2)};
@@ -52,7 +53,10 @@ void main(){
   vBokeh = smoothstep(0.25, 1.3, aSeed.z);
   gl_PointSize = uScale * (0.013 + vBokeh * 0.055) / -mv.z;
   vFade = smoothstep(0.0, 0.12, p) * smoothstep(1.0, 0.82, p) * mix(1.0, 0.13, vBokeh);
-  vColor = color;
+  // Calm fades half the particles (by a fixed pick, so none pop) and tints the rest.
+  float pick = fract(sin(dot(aSeed.xy, vec2(12.9898, 78.233))) * 43758.5453);
+  vFade *= 1.0 - uCalm * (1.0 - smoothstep(0.46, 0.54, pick));
+  vColor = mix(color, vec3(0.66, 0.70, 0.92) * (0.55 + 0.45 * max(color.r, max(color.g, color.b))), uCalm);
 }`;
 const DUST_FRAG = `
 varying vec3 vColor; varying float vFade, vBokeh;
@@ -114,7 +118,9 @@ export class Scene3D {
     this.composer = new EffectComposer(r);
     this.composer.setPixelRatio(this.pr);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new UnrealBloomPass(new Vector2(256, 256), mobile ? 0.4 : 0.5, 0.45, 0.72);
+    // Effects: calmFx is the setting, calmK eases toward it (and to 0 while a film plays). this.calm counts quality frames.
+    this.bloomFull = mobile ? 0.4 : 0.5; this.calmFx = false; this.calmK = 0;
+    this.bloom = new UnrealBloomPass(new Vector2(256, 256), this.bloomFull, 0.45, 0.72);
     this.composer.addPass(this.bloom);
     this.finish = new ShaderPass(FINISH);
     this.composer.addPass(this.finish);
@@ -136,7 +142,7 @@ export class Scene3D {
   buildWafer() {
     this.waferMat = new ShaderMaterial({
       vertexShader: WAFER_VERT, fragmentShader: WAFER_FRAG,
-      uniforms: { uTime: { value: 0 }, uPitch: { value: 0.2 }, uShift: { value: 0 }, uR: { value: 2.7 } },
+      uniforms: { uTime: { value: 0 }, uPitch: { value: 0.2 }, uShift: { value: 0 }, uR: { value: 2.7 }, uCalm: { value: 0 } },
     });
     this.wafer = new Mesh(new CircleGeometry(2.7, 160), this.waferMat);
     this.wafer.position.z = WAFER_Z;
@@ -212,7 +218,7 @@ export class Scene3D {
     g.setAttribute('color', new BufferAttribute(col, 3));
     this.dustMat = new ShaderMaterial({
       vertexShader: DUST_VERT, fragmentShader: DUST_FRAG,
-      uniforms: { uFlow: { value: 0 }, uScale: { value: 800 } },
+      uniforms: { uFlow: { value: 0 }, uScale: { value: 800 }, uCalm: { value: 0 } },
       transparent: true, depthWrite: false, blending: AdditiveBlending,
     });
     this.dust = new Points(g, this.dustMat);
@@ -323,22 +329,33 @@ export class Scene3D {
     return [(d.o + cx * d.cs) / d.S - 0.5, 0.5 - (d.o + cy * d.cs) / d.S];
   }
 
+  // Calm: only big hits (crits, rays) get a ring, and a smaller one. The chip still kicks.
   shock(cx, cy, big = false) {
+    const calm = this.calmFx && !this.cine;
+    this.kick = Math.min(1.6, this.kick + (big ? 1.2 : 0.35));
+    if (calm && !big) return;
     const [x, y] = this.cellToLocal(cx, cy);
     const m = new Mesh(new RingGeometry(0.86, 1, 64), new MeshBasicMaterial({
       color: new Color(big ? '#F2C46B' : '#5EE0D6').multiplyScalar(big ? 1.3 : 0.7), transparent: true, blending: AdditiveBlending, depthWrite: false,
     }));
     m.position.set(x, y, FACE_Z + 0.004);
-    m.userData = { t: 0, life: big ? 1.1 : 0.5, max: big ? 0.6 : 0.16 };
+    m.userData = { t: 0, life: big ? 1.1 : 0.5, max: big ? (calm ? 0.3 : 0.6) : 0.16 };
     this.chip.add(m);
     this.rings.push(m);
     if (this.rings.length > 16) this.dropRing(this.rings.shift());
-    this.kick = Math.min(1.6, this.kick + (big ? 1.2 : 0.35));
   }
 
   dropRing(m) { this.chip.remove(m); m.geometry.dispose(); m.material.dispose(); }
 
-  flash(hex) { this.lightFlash.set(hex); this.glow = 1; }
+  // Calm keeps only big moments (supernovas, manual resets, discoveries), at 60%. Films always flash fully.
+  flash(hex, big = false) {
+    const calm = this.calmFx && !this.cine;
+    if (calm && !big) return;
+    this.lightFlash.set(hex); this.glow = calm ? 0.6 : 1;
+  }
+
+  // The first call, before any frame, snaps to the setting so the page never opens on the wrong look.
+  setCalm(on) { this.calmFx = on; if (this.t === 0) this.calmK = on ? 1 : 0; }
 
   render(dt, rate) {
     this.t += dt;
@@ -389,6 +406,10 @@ export class Scene3D {
     });
 
     this.finish.uniforms.uTime.value = t;
+    // A film always plays at full strength: calmK eases out while it runs and back in after. Films set bloom themselves.
+    this.calmK += ((this.calmFx && !this.cine ? 1 : 0) - this.calmK) * Math.min(1, dt * 4);
+    wu.uCalm.value = this.dustMat.uniforms.uCalm.value = this.calmK;
+    if (!this.cine) this.bloom.strength = this.bloomFull * (1 - 0.5 * this.calmK);
     if (this.cine) this.cine(dt);
     this.composer.render(dt);
     if (this.post) { const f = this.post; this.post = null; f(); }
