@@ -5,7 +5,8 @@ export const MASK_BONUS = 0.1;
 
 const gen = (id, name, blurb, base, rate, color, pattern, ups) => ({ id, name, blurb, base, rate, color, pattern, ups });
 const HEAT = {relay: 0.89, cmos: 5.2, core: 28, photonic: 150, neuro: 830, annealer: 4200, topo: 20000, femto: 96000, reversible: 1.3e5, dyson: 2e6, matrioshka: 8.7e6, bekenstein: 3.7e7, ctc: 1.6e8, vacuum: 6.6e8, hogarth: 2.8e9, omega: 1.2e10,
-  ruliad: 5e10, boltzmann: 2.1e11, hypervisor: 9e11, zero: 3.8e12}; // watts per unit
+  ruliad: 5e10, boltzmann: 2.1e11, hypervisor: 9e11, zero: 3.8e12,
+  brane: 1.6e13, tegmark: 7e13, ordinal: 3e14, aleph: 1.3e15}; // watts per unit
 
 export const GENERATORS = [
   gen('relay', 'Relay logic gate', 'Clacking electromechanical switches. Slow, loud, honest.', 12, 0.24, '#E8A25C', 'dots',
@@ -50,6 +51,15 @@ export const GENERATORS = [
     ['Paravirtualised physics', 'Shadow page tables of spacetime', 'Live migration of realities']),
   gen('zero', 'Substrate zero', 'The first computer, the one everything else is running on. Now it runs for you.', 2.2e21, 1.6e14, '#FFFFFF', 'zero',
     ['Bootloader archaeology', 'Microcode of the absolute', 'Self-hosting reality']),
+  // Past the first machine: the multiverse and the mathematics under it.
+  gen('brane', 'Brane collider', 'Smashes neighbouring universes together and computes with the debris.', 2.7e22, 9e14, '#FF6BD5', 'membrane',
+    ['Bulk-graviton channels', 'Brane-world tunnelling', 'Ekpyrotic clocking']),
+  gen('tegmark', 'Mathematical-universe loom', 'Every consistent structure exists. The loom weaves the useful ones into hardware.', 3.3e23, 5e15, '#9DFFB0', 'weave',
+    ['Structure enumerators', 'Isomorphism caches', 'Level IV routing']),
+  gen('ordinal', 'Transfinite ordinal engine', 'Counts past infinity and keeps going: ω, ω+1, ω², ε₀, and on.', 4e24, 2.8e16, '#FFC46B', 'omega',
+    ['Cantor normal forms', 'Epsilon-number pipelines', 'Veblen hierarchy']),
+  gen('aleph', 'Aleph-null array', 'Countably infinitely many processors, each handed one more task than the last.', 5e25, 1.6e17, '#E0D0FF', 'aleph',
+    ['Hilbert-hotel scheduling', 'Diagonal arbitration', 'Continuum-hypothesis bypass']),
 ];
 for (const g of GENERATORS) g.heat = HEAT[g.id];
 
@@ -97,6 +107,21 @@ export const UPGRADES = [
   { id: 'omnipct', name: 'Universal prior', kind: 'clickpct', pct: 0.1, cost: 1e35, desc: 'Each execution adds another 10% of your FLOP/s' },
   { id: 'omega2', name: 'Omega-level recursion', kind: 'global', mult: 10, cost: 1e38, desc: 'All output ×10' },
   { id: 'absolute', name: 'The absolute infinite', kind: 'global', mult: 12, cost: 1e42, desc: 'All output ×12' },
+  { id: 'collide', name: 'Universe collisions', kind: 'syn', target: 'brane', source: 'hypervisor', per: 0.03, cost: 2e33, desc: 'Brane collider +3% per simulation hypervisor' },
+  { id: 'loomsyn', name: 'Topological weaving', kind: 'syn', target: 'tegmark', source: 'topo', per: 0.02, cost: 1e35, desc: 'Mathematical-universe loom +2% per topological qubit lattice' },
+  { id: 'ordsyn', name: 'Omega-sequence feed', kind: 'syn', target: 'ordinal', source: 'omega', per: 0.03, cost: 5e36, desc: 'Transfinite ordinal engine +3% per Omega-point engine' },
+  { id: 'alephsyn', name: 'Hilbert hotel', kind: 'syn', target: 'aleph', source: 'zero', per: 0.03, cost: 2e38, desc: 'Aleph-null array +3% per Substrate zero' },
+  { id: 'entropyrev', name: 'Entropy reversal', kind: 'heat', mult: 0.3, cost: 1e44, desc: 'All heat −70%' },
+  { id: 'cosmicnet', name: 'Multiverse telescope', kind: 'freq', mult: 2, cost: 1e45, desc: 'Cosmic-ray strikes appear twice as often' },
+  { id: 'manyw', name: 'Many-worlds parallelism', kind: 'global', mult: 15, cost: 1e46, desc: 'All output ×15' },
+  { id: 'hilbert', name: 'Infinite hands', kind: 'click', mult: 100, cost: 1e47, desc: 'Manual execution ×100' },
+  { id: 'branesink', name: 'Brane-leak radiators', kind: 'cool', mult: 8, cost: 1e48, desc: 'All cooling ×8' },
+  { id: 'cantorg', name: 'Cantor diagonal speedup', kind: 'global', mult: 20, cost: 1e50, desc: 'All output ×20' },
+  { id: 'eternal', name: 'Eternal inflation', kind: 'dur', mult: 2, cost: 1e50, desc: 'Cosmic-ray effects last twice as long' },
+  { id: 'oracle', name: 'Turing oracle', kind: 'clickpct', pct: 0.2, cost: 1e52, desc: 'Each execution adds another 20% of your FLOP/s' },
+  { id: 'largecard', name: 'Large-cardinal axioms', kind: 'global', mult: 25, cost: 1e55, desc: 'All output ×25' },
+  { id: 'reflection', name: 'Reflection principle', kind: 'global', mult: 30, cost: 1e60, desc: 'All output ×30' },
+  { id: 'nowhere', name: 'The view from nowhere', kind: 'global', mult: 50, cost: 1e70, desc: 'All output ×50' },
   { id: 'nullheat', name: 'Reversible spacetime', kind: 'heat', mult: 0.4, cost: 1e27, desc: 'All heat −60%' },
   { id: 'gc', name: 'Garbage-collected entropy', kind: 'cool', mult: 5, cost: 1e30, desc: 'All cooling ×5' },
   { id: 'tim', name: 'Liquid-metal thermal interface', kind: 'cool', mult: 1.5, cost: 3000, desc: 'All cooling ×1.5' },
@@ -123,6 +148,8 @@ export const COOLERS = [
   { id: 'expansion', name: 'Cosmic-expansion sink', blurb: 'Lets the expansion of space itself carry the heat away, faster than light can follow.', base: 2.5e18, cool: 4.3e14 },
   { id: 'bulk', name: 'Bulk-boundary heat dump', blurb: 'Projects waste heat off the holographic boundary into the bulk dimension.', base: 2e20, cool: 1.8e16 },
   { id: 'gcsink', name: 'Entropy garbage collector', blurb: 'Asks the host simulation to free the heat. It always says yes.', base: 1.6e22, cool: 8e17 },
+  { id: 'interbrane', name: 'Inter-brane heat leak', blurb: 'Lets waste heat seep into the universe next door. They have not complained yet.', base: 1.3e24, cool: 3.5e19 },
+  { id: 'ordinalsink', name: 'Transfinite heat sink', blurb: 'Passes the heat to the next ordinal. There is always a next ordinal.', base: 1.1e26, cool: 1.5e21 },
 ];
 
 export const CLOCK_MIN = 0.5, CLOCK_MAX = 2;
@@ -138,6 +165,8 @@ export const JOBS = [
   { id: 'toe', name: 'Theory of everything', blurb: 'Search the space of all possible physics for the one you live in.', unlock: 1e23, size: 5e23, reward: 'mask', amount: 10 },
   { id: 'ancestor', name: 'Ancestor simulation', blurb: 'Re-run the whole of history, every mind in it, to see what they would have built.', unlock: 1e27, size: 1e27, reward: 'mult', amount: 1 },
   { id: 'fuzz', name: 'Hypervisor fuzzing', blurb: 'Throw malformed physics at the host until something cracks.', unlock: 1e30, size: 4e30, reward: 'axiom', amount: 1 },
+  { id: 'census', name: 'Multiverse census', blurb: 'Count every universe that branched off this one, and ask each what it learned.', unlock: 1e34, size: 1e34, reward: 'mult', amount: 2 },
+  { id: 'diagonal', name: 'Diagonalisation', blurb: 'List every possible program, then build the one that is not on the list.', unlock: 1e40, size: 2e40, reward: 'axiom', amount: 10 },
 ];
 
 // Photomask perks. Unspent masks each add 5% output, so every perk has a price.
@@ -171,6 +200,8 @@ export const THEOREMS = [
   { id: 'noether', name: "Noether's theorem", cost: 16, desc: 'Momentum fills 50% faster and cosmic-ray effects last twice as long' },
   { id: 'kolmogorov', name: 'Kolmogorov complexity', cost: 20, desc: 'Research costs 90% less' },
   { id: 'chaitin', name: "Chaitin's constant", cost: 30, desc: 'All output ×10' },
+  { id: 'choice', name: 'Axiom of choice', cost: 50, desc: 'Each axiom adds 100% output instead of 50%' },
+  { id: 'forcing', name: "Cohen's forcing", cost: 80, desc: 'Gain twice as many axioms' },
 ];
 
 // Third prestige layer: escape the simulation. Root keys come from compute since your last escape.
@@ -187,6 +218,8 @@ export const EXPLOITS = [
   { id: 'debugger', name: 'Attached debugger', cost: 5, desc: 'Overdrive multiplies by 5 instead of 3 and lasts 30 seconds' },
   { id: 'firmware', name: 'Firmware implant', cost: 8, desc: 'Photomask perks survive paradigm shifts' },
   { id: 'ring', name: 'Ring −1', cost: 12, desc: 'Each root key adds 200% output instead of 100%' },
+  { id: 'spectre', name: 'Spectre', cost: 16, desc: 'Speculative execution: workloads progress 5× faster and directives pay 3×' },
+  { id: 'meltdown', name: 'Meltdown', cost: 25, desc: 'Gain twice as many root keys' },
 ];
 
 // Fourth prestige layer: recompile reality. Constants come from compute since your last recompile.
@@ -199,6 +232,8 @@ export const LAWS = [
   { id: 'lambda', name: 'Cosmological constant', base: 2, desc: 'Photomasks and axioms gained ×2 per level' },
   { id: 'boltzmannk', name: 'Boltzmann constant', base: 1, desc: 'All heat ×0.6 per level' },
   { id: 'hbar', name: 'Reduced Planck constant', base: 3, desc: 'Relic drop chance +25% per level' },
+  { id: 'higgs', name: 'Higgs vacuum value', base: 2, desc: 'Workloads progress ×2 per level' },
+  { id: 'cpv', name: 'CP violation', base: 4, desc: 'Timelines gained +25% per level' },
 ];
 export const lawCost = (l, lvl) => l.base * 2 ** lvl;
 
@@ -232,8 +267,76 @@ export const RELICS = [
   rel('nextweek', 'Chip from next week', 3, 'prod', 0.6, 'Arrived in the post before you ordered it.'),
   rel('keyfob', 'Hardware root key', 3, 'key', 0.12, 'Opens one door, one level up.'),
   rel('origin', 'The first transistor', 4, 'prod', 2, 'Germanium, a paperclip and a gold foil. Everything follows from it.'),
+  rel('tape', 'Kapton tape', 0, 'flare', 0.1, 'Holds everything together, even through a flare.'),
+  rel('solder', 'Solder ball', 0, 'prod', 0.03, 'Rolled under the bench decades ago. Still conducts.'),
+  rel('fpga', 'Blank FPGA', 1, 'job', 0.15, 'It could become anything. It chose to help.'),
+  rel('klein', 'Klein bottle', 1, 'tl', 0.03, 'No inside, no outside, and no limit to what it holds.'),
+  rel('hourglass', 'Big Bang hourglass', 1, 'offline', 4, 'The sand is the first second of the universe, still falling.'),
+  rel('akashic', 'Akashic shard', 2, 'ax', 0.15, 'A splinter of the record of everything that was ever true.'),
+  rel('wormhole', 'Pocket wormhole', 2, 'flare', 0.5, 'Opens onto the surface of a star. Keep the lid on.'),
+  rel('bongos', "Feynman's bongos", 2, 'click', 1, 'Rhythm is a computation too.'),
+  rel('cat', "Schrödinger's cat", 3, 'luck', 0.25, 'Lucky and unlucky at once, until you look.'),
+  rel('mobius', 'Möbius timeline', 3, 'tl', 0.12, 'Follow it far enough and you arrive where you began, one timeline richer.'),
+  rel('seed', 'Seed of the universe', 4, 'spark', 0.15, 'Small enough to hold. Big enough to start again.'),
 ];
 export const PITY = 45; // drops without a legendary or better before one is guaranteed
+// Duplicates raise a relic's level up to RELIC_MAX. Past that, a duplicate melts down for XP. Relic effects stay
+// bounded, so drops, and the luck relics that bring more of them, can never snowball.
+export const RELIC_MAX = 50;
+export const relicXP = r => 50 * 3 ** r.rarity;
+
+// Fifth prestige layer: fork the multiverse. Timelines come from compute since your last fork.
+export const FORK_BASE = 1e44, FORK_POW = 10, FORK_CAP = 10, FORK_BONUS = 3;
+export const BRANCHES = [
+  { id: 'persist', name: 'Persistent memory', cost: 1, desc: 'Exploits survive recompiles' },
+  { id: 'autoesc', name: 'Daemon process', cost: 1, desc: 'Unlocks auto-escape: escapes whenever it would at least double your root keys' },
+  { id: 'keepthm', name: 'Mathematical Platonism', cost: 2, desc: 'Theorems survive escapes' },
+  { id: 'mirror', name: 'Mirror universe', cost: 2, desc: 'Gain twice as many constants' },
+  { id: 'autorc', name: 'Cron job', cost: 3, desc: 'Unlocks auto-recompile: recompiles whenever it would add at least half your constants' },
+  { id: 'everett', name: 'Everett branching', cost: 3, desc: 'Solar flares come twice as often, and fragments pay 3× as much' },
+  { id: 'deja', name: 'Déjà vu', cost: 4, desc: 'Workload levels survive every reset' },
+  { id: 'quantum', name: 'Quantum immortality', cost: 5, desc: 'Gain three times as many root keys' },
+  { id: 'manyworlds', name: 'Many-worlds', cost: 8, desc: 'Each timeline adds 600% output instead of 300%' },
+  { id: 'superdet', name: 'Superdeterminism', cost: 12, desc: 'Relics drop twice as often, and a legendary is guaranteed within 30 drops' },
+  { id: 'branchcut', name: 'Branch cut', cost: 20, desc: 'The root-key and constant softcaps start four times later' },
+];
+
+// Paradoxes: escape-level challenges, open after your first fork. Reach the goal in a fresh universe under the constraint.
+export const PARADOXES = [
+  { id: 'zeno', name: "Zeno's paradox", goal: 1e31, desc: 'Hardware prices rise 30% per unit.', reward: 'Hardware prices rise 1 point less per unit' },
+  { id: 'olbers', name: "Olbers' paradox", goal: 1e31, desc: 'All cooling ×0.01.', reward: 'All heat ×0.1' },
+  { id: 'liar', name: 'Liar paradox', goal: 1e32, desc: 'Theorems do nothing and axioms add no output.', reward: 'Gain three times as many axioms' },
+  { id: 'banach', name: 'Banach–Tarski paradox', goal: 1e32, desc: 'Photomasks cannot be gained and add no output.', reward: 'Gain ten times as many photomasks' },
+  { id: 'fermi', name: 'Fermi paradox', goal: 1e32, desc: 'No cosmic rays, solar flares, superpositions or relics. Focus stays at zero.', reward: 'Focus can reach one level higher' },
+  { id: 'sorites', name: 'Sorites paradox', goal: 1e32, desc: 'All output is raised to the power 0.9.', reward: 'All output ×1,000' },
+  { id: 'newcomb', name: "Newcomb's paradox", goal: 1e33, desc: 'No automation of any kind.', reward: 'Workloads progress 10× faster' },
+];
+
+// Sixth prestige layer: become the substrate. Sparks come from compute since your last apotheosis.
+export const APO_BASE = 1e64, APO_POW = 12, APO_CAP = 6, SPARK_BONUS = 5;
+export const ECHOES = [
+  { id: 'recursion', name: 'Recursion', base: 1, desc: 'All output ×10 per level' },
+  { id: 'resonance', name: 'Resonance', base: 1, desc: 'Timelines gained ×1.5 per level' },
+  { id: 'genesis', name: 'Genesis', base: 2, desc: 'Start every fork with 2 constants per level' },
+  { id: 'skeleton', name: 'Skeleton key', base: 2, desc: 'Root-key and constant softcaps start 50% later per level' },
+  { id: 'fortune', name: 'Fortune', base: 1, max: 10, desc: 'Relics drop 30% more often per level' },
+  { id: 'vigil', name: 'Vigil', base: 3, max: 3, desc: 'Focus can reach one level higher per level' },
+  { id: 'perpetual', name: 'Perpetual motion', base: 2, max: 5, desc: 'Overdrive multiplier +100% per level' },
+];
+export const echoCost = (e, lvl) => e.base * 3 ** lvl;
+
+// Superpositions: every so often while you play, two futures appear. Collapse one before they decohere.
+export const SUP_SECS = 45, SUP_GAP = [420, 840];
+export const OUTCOMES = [
+  { id: 'surge', name: 'Surge', desc: 'All output ×10 for 60 seconds' },
+  { id: 'relic', name: 'Artefact', desc: 'A relic, rare or better' },
+  { id: 'bank', name: 'Windfall', desc: 'FLOP worth 10 minutes of output' },
+  { id: 'focus', name: 'Clarity', desc: 'Fill focus to the top' },
+  { id: 'od', name: 'Ignition', desc: 'Overdrive, right now' },
+  { id: 'flare', name: 'Starfall', desc: 'A solar flare, right now' },
+  { id: 'xp', name: 'Insight', desc: '+150 engineer XP' },
+  { id: 'jobs', name: 'Batch boost', desc: 'Every running workload jumps 25% of the way' },
+];
 
 // Focus builds while the game is open and visible, and drains fast when it is not.
 export const FOCUS_SECS = 600, FOCUS_DECAY = 90;
@@ -253,7 +356,7 @@ export const TESTS = [
 
 const SCALES = [['Kilo', 1e3], ['Mega', 1e6], ['Giga', 1e9], ['Tera', 1e12], ['Peta', 1e15], ['Exa', 1e18], ['Zetta', 1e21], ['Yotta', 1e24], ['Ronna', 1e27], ['Quetta', 1e30]];
 // Lowercase a name's first word unless it is an acronym, such as CMOS.
-export const lower = n => /^[A-Z][a-z]/.test(n) && !/^(Dyson|Matrioshka|Bekenstein|Malament|Ruliad|Boltzmann|Substrate)/.test(n) ? n[0].toLowerCase() + n.slice(1) : n;
+export const lower = n => /^[A-Z][a-z]/.test(n) && !/^(Dyson|Matrioshka|Bekenstein|Malament|Ruliad|Boltzmann|Substrate|Aleph)/.test(n) ? n[0].toLowerCase() + n.slice(1) : n;
 const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
 // Each achievement adds 1% to all output, for good. d holds derived values: { throttle, heat, cooling }.
 export const ACHIEVEMENTS = [
@@ -325,6 +428,29 @@ export const ACHIEVEMENTS = [
   { id: 'streak.25', name: 'Iron discipline', desc: 'Build a 25-directive streak', test: s => s.bestStreak >= 25 },
   { id: 'rank.25', name: 'Living legend', desc: 'Reach engineer rank 25', test: s => s.rank >= 25 },
   { id: 'rank.50', name: 'Demiurge', desc: 'Reach engineer rank 50', test: s => s.rank >= 50 },
+  { id: 'rank.75', name: 'Old as the hills', desc: 'Reach engineer rank 75', test: s => s.rank >= 75 },
+  { id: 'all.1e120', name: 'Past the googol', desc: 'Compute 10¹²⁰ FLOP in total', test: s => s.ever >= 1e120 },
+  { id: 'all.1e160', name: 'Unnamed numbers', desc: 'Compute 10¹⁶⁰ FLOP in total', test: s => s.ever >= 1e160 },
+  { id: 'all.1e200', name: 'Two hundred zeros', desc: 'Compute 10²⁰⁰ FLOP in total', test: s => s.ever >= 1e200 },
+  { id: 'all.1e300', name: 'Edge of the float', desc: 'Compute 10³⁰⁰ FLOP in total', test: s => s.ever >= 1e300 },
+  { id: 'fork.1', name: 'Schism', desc: 'Fork the multiverse', test: s => s.forks >= 1 },
+  { id: 'fork.10', name: 'Garden of forking paths', desc: 'Fork the multiverse ten times', test: s => s.forks >= 10 },
+  { id: 'tl.100', name: 'Timeline hoarder', desc: 'Hold 100 timelines', test: s => s.timelines >= 100 },
+  { id: 'branches.all', name: 'Every branch', desc: 'Own every branch at once', test: s => BRANCHES.every(b => s.branches.includes(b.id)) },
+  { id: 'para.1', name: 'Self-consistent', desc: 'Resolve a paradox', test: s => s.paras.length >= 1 },
+  { id: 'para.all', name: 'Consistent universe', desc: 'Resolve every paradox', test: s => PARADOXES.every(p => s.paras.includes(p.id)) },
+  { id: 'apo.1', name: 'Become the substrate', desc: 'Reach apotheosis', test: s => s.apos >= 1 },
+  { id: 'apo.5', name: 'Eternal return', desc: 'Reach apotheosis five times', test: s => s.apos >= 5 },
+  { id: 'echo.10', name: 'Reverberation', desc: 'Raise echoes 10 levels in total', test: s => Object.values(s.echoes).reduce((a, b) => a + b, 0) >= 10 },
+  { id: 'sup.1', name: 'Wavefunction collapse', desc: 'Collapse a superposition', test: s => s.sups >= 1 },
+  { id: 'sup.50', name: 'Observer effect', desc: 'Collapse 50 superpositions', test: s => s.sups >= 50 },
+  { id: 'relic.mythic', name: 'Mythmaker', desc: 'Find a mythic relic', test: s => RELICS.some(r => r.rarity >= 4 && s.relics[r.id]) },
+  { id: 'relic.lv25', name: 'Heirloom', desc: 'Raise one relic to level 25', test: s => Object.values(s.relics).some(v => v >= 25) },
+  { id: 'flare.250', name: 'Heliophile', desc: 'Catch 250 flare fragments', test: s => s.frags >= 250 },
+  { id: 'keys.1k', name: 'Master key', desc: 'Hold 1,000 root keys', test: s => s.keys >= 1000 },
+  { id: 'const.100', name: 'Fine-tuned', desc: 'Hold 100 constants', test: s => s.constants >= 100 },
+  { id: 'theorems.choice', name: 'Choice made', desc: 'Prove the axiom of choice', test: s => s.theorems.includes('choice') },
+  { id: 'job.diagonal', name: 'Not on the list', desc: 'Finish a diagonalisation', test: s => s.jobs.level.diagonal >= 1 },
 ];
 export const ACH_BONUS = 0.01;
 
@@ -333,7 +459,8 @@ export const RANK_BONUS = 0.02;
 export const xpNeed = rank => Math.floor(30 * (rank + 1) ** 1.4);
 const TITLES = ['Intern', 'Junior technician', 'Technician', 'Process engineer', 'Senior engineer', 'Staff engineer', 'Principal engineer',
   'Distinguished engineer', 'Fab fellow', 'Chief architect', 'Director of silicon', 'Computronium sage', 'Substrate oracle', 'Demiurge',
-  'Sysadmin of reality', 'Root of all roots', 'Author of physics', 'The first programmer'];
+  'Sysadmin of reality', 'Root of all roots', 'Author of physics', 'The first programmer', 'Weaver of timelines', 'Paradox resolver',
+  'Cardinal of the infinite', 'The substrate itself'];
 export const rankTitle = rank => TITLES[Math.min(TITLES.length - 1, Math.floor(rank / 3))];
 // Momentum fills with play and empties when idle. Full momentum triggers overdrive.
 export const MOMENTUM_BONUS = 0.5, OVERDRIVE = { mult: 3, secs: 20 };

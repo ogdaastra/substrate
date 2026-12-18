@@ -66,6 +66,24 @@ function glyph(x, p, cx, cy, r, k) {
       x.stroke(); x.fillRect(cx - r * 0.22, cy - r * 0.22, r * 0.44, r * 0.44); return;
     case 'zero':
       x.ellipse(cx, cy, r * 0.6, r * 0.9, 0, 0, 7); x.moveTo(cx + r * 0.55, cy - r * 0.8); x.lineTo(cx - r * 0.55, cy + r * 0.8); break;
+    case 'membrane': // two branes bowing toward a collision
+      x.moveTo(cx - r, cy - r * 0.75); x.quadraticCurveTo(cx, cy + r * 0.05, cx + r, cy - r * 0.75);
+      x.moveTo(cx - r, cy + r * 0.75); x.quadraticCurveTo(cx, cy - r * 0.05, cx + r, cy + r * 0.75);
+      x.stroke(); x.beginPath(); x.arc(cx, cy, r * 0.16, 0, 7); x.fill(); return;
+    case 'weave': // over-under threads
+      for (let i = -1; i <= 1; i++) {
+        x.moveTo(cx - r, cy + i * r * 0.55); x.bezierCurveTo(cx - r * 0.3, cy + i * r * 0.55 - r * 0.35, cx + r * 0.3, cy + i * r * 0.55 + r * 0.35, cx + r, cy + i * r * 0.55);
+        x.moveTo(cx + i * r * 0.55, cy - r); x.lineTo(cx + i * r * 0.55, cy + r);
+      }
+      break;
+    case 'omega':
+      x.arc(cx, cy - r * 0.05, r * 0.62, Math.PI * 0.75, Math.PI * 2.25);
+      x.moveTo(cx - r * 0.85, cy + r * 0.75); x.lineTo(cx - r * 0.3, cy + r * 0.75); x.lineTo(cx - r * 0.44, cy + r * 0.4);
+      x.moveTo(cx + r * 0.85, cy + r * 0.75); x.lineTo(cx + r * 0.3, cy + r * 0.75); x.lineTo(cx + r * 0.44, cy + r * 0.4); break;
+    case 'aleph': // ℵ: a diagonal with two hooks
+      x.moveTo(cx - r * 0.7, cy - r * 0.85); x.lineTo(cx + r * 0.7, cy + r * 0.85);
+      x.moveTo(cx + r * 0.6, cy - r * 0.85); x.quadraticCurveTo(cx + r * 0.65, cy - r * 0.1, cx + r * 0.1, cy - r * 0.05);
+      x.moveTo(cx - r * 0.1, cy + r * 0.05); x.quadraticCurveTo(cx - r * 0.65, cy + r * 0.1, cx - r * 0.6, cy + r * 0.85); break;
     default: x.arc(cx, cy, r * 0.5, 0, 7); x.fill(); x.beginPath(); x.arc(cx, cy, r * 0.95, 0, 7);
   }
   x.stroke();

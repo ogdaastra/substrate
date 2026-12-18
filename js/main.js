@@ -2,9 +2,12 @@ import { Die } from './die.js';
 import { UI } from './ui.js';
 import { Sound } from './audio.js';
 import * as G from './game.js';
-import { GENERATORS, UPGRADES, COOLERS, PERKS, THEOREMS, TESTS, EXPLOITS, LAWS, RELICS, RARITY, RANK_BONUS, rankTitle, nodeName, lower } from './data.js';
+import {
+  GENERATORS, UPGRADES, COOLERS, PERKS, THEOREMS, TESTS, EXPLOITS, LAWS, RELICS, RARITY, RANK_BONUS, rankTitle, nodeName, lower,
+  BRANCHES, PARADOXES, ECHOES, RELIC_MAX, relicXP,
+} from './data.js';
 import { relicFx } from './ui.js';
-import { fmt, fmtTime } from './format.js';
+import { fmt, fmtTime, count } from './format.js';
 
 const gridFor = node => Math.min(36 + node * 4, 72);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -101,6 +104,19 @@ try {
   die.layout(s.seed, gridFor(s.node));
 }
 
+// Manual resets play a film. The reset itself runs at its peak, while the screen hides it; automation never plays one.
+let cinema = null;
+try {
+  const { Cinema } = await import('./cinema.js');
+  cinema = new Cinema({ scene, die, ui: { setHold: on => ui.setHold(on) }, sfx, reduced, mobile });
+} catch (e) { console.warn('Cinematics unavailable', e); }
+function prestige(kind, info, run) {
+  if (!cinema?.play(kind, { info, peak: run })) run();
+}
+const quiet = () => cinema?.active;
+// A full film scores and lights the reset itself. The reduced-motion card does not, so the classic sound and flash still play.
+const scored = () => cinema?.active && !cinema.lite;
+
 function restart(msg) {
   die.layout(s.seed, gridFor(s.node));
   die.update(s.owned);
@@ -174,21 +190,103 @@ const ui = new UI(s, {
   },
   escape() {
     const p = G.keysFor(s);
-    if (p < 1 || s.test || !confirm(`Escape the simulation? Axioms, theorems, photomasks, perks and process nodes all reset, and you gain ${p.toLocaleString()} root key${p > 1 ? 's' : ''}.`)) return;
-    G.escape(s);
-    sfx.escape();
-    scene?.flash('#7AF0FF');
-    ui.splash('Escaped', `${s.keys.toLocaleString()} root key${s.keys > 1 ? 's' : ''} · output ×${fmt(G.rootMult(s))}`, 'escape');
-    restart(`Escaped to the host machine with ${s.keys.toLocaleString()} root keys`);
+    if (p < 1 || s.test || quiet() || !confirm(`Escape the simulation? Axioms, theorems, photomasks, perks and process nodes all reset, and you gain ${count(p)} root key${p > 1 ? 's' : ''}.`)) return;
+    const info = { gain: p, unit: 'root key', count: s.escapes, total: () => s.keys, after: () => `${count(s.keys)} root keys · output ×${fmt(G.rootMult(s))}` };
+    prestige('escape', info, () => {
+      const k = s.keys;
+      G.escape(s);
+      info.gain = s.keys - k;
+      if (!scored()) { sfx.escape(); scene?.flash('#7AF0FF'); }
+      if (!quiet()) {
+        ui.splash('Escaped', `${count(s.keys)} root key${s.keys > 1 ? 's' : ''} · output ×${fmt(G.rootMult(s))}`, 'escape');
+      }
+      restart(`Escaped to the host machine with ${count(s.keys)} root keys`);
+    });
   },
   recompile() {
     const p = G.constantsFor(s);
-    if (p < 1 || s.test || !confirm(`Recompile reality? Root keys and exploits reset along with everything below them, and you gain ${p.toLocaleString()} constant${p > 1 ? 's' : ''}.`)) return;
-    G.recompile(s);
-    sfx.escape();
+    if (p < 1 || s.test || quiet() || !confirm(`Recompile reality? Root keys and exploits reset along with everything below them, and you gain ${count(p)} constant${p > 1 ? 's' : ''}.`)) return;
+    const info = { gain: p, unit: 'constant', after: () => `${count(s.constants)} constants · output ×${fmt(G.constMult(s))}` };
+    prestige('recompile', info, () => {
+      const c = s.constants;
+      G.recompile(s);
+      info.gain = s.constants - c;
+      if (!scored()) { sfx.escape(); scene?.flash('#FFFFFF'); }
+      if (!quiet()) {
+        ui.splash('Reality recompiled', `${count(s.constants)} constant${s.constants > 1 ? 's' : ''} · output ×${fmt(G.constMult(s))}`, 'escape');
+      }
+      restart(`Reality recompiled with ${count(s.constants)} constants`);
+    });
+  },
+  buyBranch(id) {
+    const b = BRANCHES.find(e => e.id === id);
+    if (!G.buyBranch(s, id)) { if (!s.branches.includes(id)) sfx.denied(); return; }
+    sfx.perk();
+    ui.log(`Branch taken: ${b.name.toLowerCase()}`);
+    scene?.flash('#FF6BD5');
+    ui.update(Date.now());
+  },
+  buyEcho(id) {
+    const e = ECHOES.find(x => x.id === id);
+    if (!G.buyEcho(s, id)) { sfx.denied(); return; }
+    sfx.perk();
+    ui.log(`${e.name} echoes at level ${G.echoLv(s, id)}`);
     scene?.flash('#FFFFFF');
-    ui.splash('Reality recompiled', `${s.constants.toLocaleString()} constant${s.constants > 1 ? 's' : ''} · output ×${fmt(G.constMult(s))}`, 'escape');
-    restart(`Reality recompiled with ${s.constants.toLocaleString()} constants`);
+    ui.update(Date.now());
+  },
+  fork() {
+    const p = G.timelinesFor(s);
+    if (p < 1 || s.test || quiet() || !confirm(`Fork the multiverse? Constants, laws, root keys and everything below them reset, and you gain ${count(p)} timeline${p > 1 ? 's' : ''}.`)) return;
+    const info = { gain: p, unit: 'timeline', count: s.forks, total: () => s.timelines, after: () => `${count(s.timelines)} timelines · output ×${fmt(G.forkMult(s))}` };
+    prestige('fork', info, () => {
+      const n = s.timelines;
+      G.fork(s);
+      info.gain = s.timelines - n;
+      if (!scored()) { sfx.escape(); scene?.flash('#FF6BD5'); }
+      if (!quiet()) {
+        ui.splash('Multiverse forked', `${count(s.timelines)} timeline${s.timelines > 1 ? 's' : ''} · output ×${fmt(G.forkMult(s))}`, 'escape');
+      }
+      restart(`Forked into a new branch with ${count(s.timelines)} timelines`);
+    });
+  },
+  apotheosis() {
+    const p = G.sparksFor(s);
+    if (p < 1 || s.test || quiet() || !confirm(`Become the substrate? Timelines, branches and everything below them reset, and you gain ${count(p)} spark${p > 1 ? 's' : ''}.`)) return;
+    const info = { gain: p, unit: 'spark', count: s.apos, total: () => s.sparks, after: () => `${count(s.sparks)} sparks · output ×${fmt(G.sparkMult(s))}` };
+    prestige('apotheosis', info, () => {
+      const n = s.sparks;
+      G.apotheosis(s);
+      info.gain = s.sparks - n;
+      if (!scored()) { sfx.escape(); scene?.flash('#FFFFFF'); }
+      if (!quiet()) {
+        ui.splash('Apotheosis', `${count(s.sparks)} spark${s.sparks > 1 ? 's' : ''} · output ×${fmt(G.sparkMult(s))}`, 'escape');
+      }
+      restart(`You became the substrate. ${count(s.sparks)} sparks.`);
+    });
+  },
+  paradox(id) {
+    if (id === 'abandon') {
+      if (!confirm('Abandon this paradox? The constraint lifts and the universe carries on, but you earn no reward.')) return;
+      G.abandonParadox(s);
+      sfx.ui();
+      ui.log('Paradox abandoned');
+      ui.update(Date.now());
+      return;
+    }
+    const x = PARADOXES.find(q => q.id === id);
+    if (!confirm(`Start ${x.name}? ${x.desc} Your universe restarts as if you had just escaped, without gaining root keys.`)) return;
+    if (!G.startParadox(s, id)) return;
+    sfx.warn();
+    restart(`Paradox started: ${x.name}. Reach ${fmt(x.goal, 'FLOP')} since it began.`);
+  },
+  collapse(i) {
+    const r = G.collapse(s, i, Date.now());
+    if (!r) return;
+    sfx.directive(5);
+    scene?.flash('#B8F3FF');
+    ui.toast(`Collapsed: ${r.o.name}`, r.v ? `+${fmt(r.v, 'FLOP')}` : r.o.desc, 'job');
+    ui.log(`Superposition collapsed: ${r.o.name.toLowerCase()}`);
+    ui.update(Date.now());
   },
   buyTheorem(id) {
     const t = THEOREMS.find(x => x.id === id);
@@ -216,11 +314,15 @@ const ui = new UI(s, {
   },
   paradigm() {
     const p = G.pendingAxioms(s);
-    if (p < 1 || !confirm(`Shift paradigm? Everything resets, photomasks, perks and process nodes included, and you gain ${p} axiom${p > 1 ? 's' : ''}.`)) return;
-    G.paradigm(s);
-    sfx.paradigm();
-    scene?.flash('#FFFFFF');
-    restart(`Paradigm shift. Back to ${nodeName(s.node)} with ${s.axioms} axiom${s.axioms > 1 ? 's' : ''}.`);
+    if (p < 1 || quiet() || !confirm(`Shift paradigm? Everything resets, photomasks, perks and process nodes included, and you gain ${p} axiom${p > 1 ? 's' : ''}.`)) return;
+    const info = { gain: p, unit: 'axiom', after: () => `${count(s.axioms)} axioms · back to ${nodeName(s.node)}` };
+    prestige('paradigm', info, () => {
+      const a = s.axioms;
+      G.paradigm(s);
+      info.gain = s.axioms - a;
+      if (!scored()) { sfx.paradigm(); scene?.flash('#FFFFFF'); }
+      restart(`Paradigm shift. Back to ${nodeName(s.node)} with ${s.axioms} axiom${s.axioms > 1 ? 's' : ''}.`);
+    });
   },
   toggleJob(id) {
     G.toggleJob(s, id);
@@ -241,11 +343,15 @@ const ui = new UI(s, {
   ui: () => sfx.ui(),
   shrink() {
     const p = G.pendingMasks(s);
-    if (p < 1 || !confirm(`Shrink to ${nodeName(s.node + 1)}? Your hardware, cooling, research and workloads reset, and you gain ${p} photomask${p > 1 ? 's' : ''}.`)) return;
-    G.shrink(s);
-    sfx.shrink();
-    scene?.flash('#9B7BFF');
-    restart(`Retooled at ${nodeName(s.node)} with ${G.totalMasks(s)} photomasks`);
+    if (p < 1 || quiet() || !confirm(`Shrink to ${nodeName(s.node + 1)}? Your hardware, cooling, research and workloads reset, and you gain ${p} photomask${p > 1 ? 's' : ''}.`)) return;
+    const info = { gain: p, unit: 'photomask', from: nodeName(s.node), to: nodeName(s.node + 1), after: () => `${count(G.totalMasks(s))} photomasks` };
+    prestige('shrink', info, () => {
+      const m = G.totalMasks(s);
+      G.shrink(s);
+      info.gain = G.totalMasks(s) - m;
+      if (!scored()) { sfx.shrink(); scene?.flash('#9B7BFF'); }
+      restart(`Retooled at ${nodeName(s.node)} with ${G.totalMasks(s)} photomasks`);
+    });
   },
   exportSave: () => btoa(unescape(encodeURIComponent(G.serialize(s)))),
   importSave(str) {
@@ -334,6 +440,13 @@ function slowTick(now) {
     sfx.achievement();
     scene?.flash('#F2C46B');
   }
+  const px = G.checkParadox(s);
+  if (px) {
+    ui.splash('Paradox resolved', `${px.name} · ${px.reward}`, 'escape', '#FF6BD5');
+    ui.log(`Paradox resolved: ${px.name}`);
+    sfx.achievement();
+    scene?.flash('#FF6BD5');
+  }
   const t = G.checkTest(s);
   if (t) {
     ui.toast('Stress test passed', `${t.name}. ${t.reward}, for good.`, 'ach');
@@ -343,10 +456,18 @@ function slowTick(now) {
   }
   engage(now);
   const bought = G.autoStep(s);
-  if (bought[0]?.[0] === 'paradigm') {
+  if (bought[0]?.[0] === 'recompile') {
+    sfx.escape();
+    scene?.flash('#FFFFFF');
+    restart(`Auto-recompile. ${count(s.constants)} constants.`);
+  } else if (bought[0]?.[0] === 'escape') {
+    sfx.escape();
+    scene?.flash('#7AF0FF');
+    restart(`Auto-escape. ${count(s.keys)} root keys.`);
+  } else if (bought[0]?.[0] === 'paradigm') {
     sfx.paradigm();
     scene?.flash('#FFFFFF');
-    restart(`Auto-paradigm. ${s.axioms.toLocaleString()} axioms.`);
+    restart(`Auto-paradigm. ${count(s.axioms)} axioms.`);
   } else if (bought[0]?.[0] === 'shrink') {
     sfx.shrink();
     scene?.flash('#9B7BFF');
@@ -372,17 +493,31 @@ function relics() {
     const d = s.drops.shift(), r = RELICS.find(x => x.id === d.id);
     if (!r) continue;
     const rar = RARITY[r.rarity], fx = relicFx(r, d.lvl);
+    if (d.max) {
+      ui.toast(`Relic: ${r.name}`, `${rar.name}, already at level ${RELIC_MAX}. Melted down for ${count(relicXP(r))} XP.`, `relic r${r.rarity}`);
+      sfx.relic(Math.min(r.rarity, 1));
+      ui.log(`${rar.name} relic: ${r.name} melted down for ${count(relicXP(r))} XP`);
+      continue;
+    }
+    const top = d.lvl >= RELIC_MAX ? ' (max)' : '';
     if (r.rarity >= 3 || (d.fresh && r.rarity >= 2)) {
-      ui.splash(r.name, `${rar.name} relic${d.fresh ? '' : `, level ${d.lvl}`} · ${fx}`, 'relic', rar.color);
+      ui.splash(r.name, `${rar.name} relic${d.fresh ? '' : `, level ${d.lvl}${top}`} · ${fx}`, 'relic', rar.color);
       scene?.flash(rar.color);
-    } else ui.toast(`${d.fresh ? 'New relic' : 'Relic'}: ${r.name}`, `${rar.name}${d.fresh ? '' : `, now level ${d.lvl}`}. ${fx}.`, `relic r${r.rarity}`);
+    } else ui.toast(`${d.fresh ? 'New relic' : 'Relic'}: ${r.name}`, `${rar.name}${d.fresh ? '' : `, now level ${d.lvl}${top}`}. ${fx}.`, `relic r${r.rarity}`);
     sfx.relic(r.rarity);
-    ui.log(`${rar.name} relic: ${r.name}${d.fresh ? '' : ` (level ${d.lvl})`}`);
+    ui.log(`${rar.name} relic: ${r.name}${d.fresh ? '' : ` (level ${d.lvl}${top})`}`);
   }
 }
 
-// Directives, discoveries, milestones and rank-ups.
+// Directives, discoveries, milestones, rank-ups and superpositions.
+let hadSup = !!s.sup;
 function engage(now) {
+  if (s.sup && !hadSup) {
+    sfx.flare();
+    scene?.flash('#B8F3FF');
+    ui.log('Superposition. Two futures are waiting: collapse one.');
+  }
+  hadSup = !!s.sup;
   const d = G.checkDirective(s, now);
   if (d) {
     ui.dirDone(d);
@@ -448,19 +583,27 @@ function flare(now) {
 
 let uiAcc = 0, titleAcc = 0, slowAcc = 0;
 function loop() {
-  const dt = advance(), now = Date.now(), anim = Math.min(dt, 0.05);
-  if (s.nextAnomaly <= 0 && !G.inTest(s, 'airgap')) {
+  const dt = advance(), now = Date.now(), anim = Math.min(dt, 0.05), film = quiet();
+  // While a film plays, strikes, flares, relic pop-ups and automation wait until it ends.
+  if (!film && s.nextAnomaly <= 0 && !G.inTest(s, 'airgap')) {
     if (!die.anomaly) { die.spawnAnomaly(); sfx.raySpawn(); ui.log('Cosmic-ray strike on the chip. Click it before it decays.'); }
     s.nextAnomaly = G.anomalyInterval(s);
   }
-  flare(now);
-  if (s.drops.length) relics();
+  if (!film) {
+    flare(now);
+    if (s.drops.length) relics();
+  } else {
+    // A flare or superposition running under a film gets that time back.
+    if (s.flare > now) s.flare += dt * 1000;
+    if (s.sup) s.sup.until += dt * 1000;
+  }
   overdrive(now);
+  cinema?.frame(dt);
   const rate = G.totalRate(s, now) + hand;
   die.frame(anim, rate);
   scene?.render(anim, rate);
   ui.readout(now, hand);
-  if ((slowAcc += dt) > 0.5) { slowAcc = 0; slowTick(now); }
+  if ((slowAcc += dt) > 0.5 && !quiet()) { slowAcc = 0; slowTick(now); }
   if ((uiAcc += dt) > 0.1) { uiAcc = 0; ui.update(now); }
   if ((titleAcc += dt) > 1) { titleAcc = 0; setTitle(); }
   requestAnimationFrame(loop);

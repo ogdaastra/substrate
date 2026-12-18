@@ -91,6 +91,8 @@ function shadowTexture() {
 export class Scene3D {
   constructor(canvas, stage, die, { reduced, mobile }) {
     Object.assign(this, { canvas, stage, die, reduced, mobile, t: 0, intro: reduced ? 1 : 0, kick: 0, glow: 0, flow: 0, px: 0, py: 0, tx: 0, ty: 0 });
+    // Cinematics: cine(dt) runs after the normal camera and chip pose, before rendering; post() runs once after a frame is drawn.
+    this.cine = null; this.post = null; this.dustWarp = 1;
     const r = this.renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
     this.prMax = Math.min(devicePixelRatio || 1, mobile ? 1.5 : 1.75);
     this.pr = this.prMax; this.ft = 1 / 60; this.qT = 0; this.calm = 0;
@@ -287,7 +289,14 @@ export class Scene3D {
     cam.aspect = w / h;
     this.dist = (1.45 * h / target) / (2 * tanH);
     this.dustMat.uniforms.uScale.value = h * this.pr / (2 * tanH);
-    cam.setViewOffset(w, h, w / 2 - (st.left + st.width / 2), h / 2 - (st.top + st.height / 2), w, h);
+    Object.assign(this, { vw: w, vh: h, offX: w / 2 - (st.left + st.width / 2), offY: h / 2 - (st.top + st.height / 2) });
+    this.center(0);
+  }
+
+  // Slide the chip from the centre of the stage (k = 0) to the centre of the whole window (k = 1).
+  center(k) {
+    const cam = this.camera;
+    cam.setViewOffset(this.vw, this.vh, this.offX * (1 - k), this.offY * (1 - k), this.vw, this.vh);
     cam.updateProjectionMatrix();
   }
 
@@ -366,7 +375,7 @@ export class Scene3D {
     const wu = this.waferMat.uniforms;
     wu.uTime.value = t; wu.uShift.value = this.tx;
 
-    const sp = (this.reduced ? 0.3 : 1) * (0.18 + Math.min(1.3, Math.log10(rate + 1) * 0.065)) * (1 + this.kick * 2.5) * (1 + this.od * 1.4);
+    const sp = (this.reduced ? 0.3 : 1) * (0.18 + Math.min(1.3, Math.log10(rate + 1) * 0.065)) * (1 + this.kick * 2.5) * (1 + this.od * 1.4) * this.dustWarp;
     this.flow += dt * sp;
     this.dustMat.uniforms.uFlow.value = this.flow;
 
@@ -380,6 +389,8 @@ export class Scene3D {
     });
 
     this.finish.uniforms.uTime.value = t;
+    if (this.cine) this.cine(dt);
     this.composer.render(dt);
+    if (this.post) { const f = this.post; this.post = null; f(); }
   }
 }
