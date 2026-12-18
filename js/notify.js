@@ -1,11 +1,15 @@
 // Pop-ups wait in a short queue and show one at a time. Achievements that arrive together share a line.
+// An achievement group is an item with a names list; other items in the achievement style
+// (a passed stress test) carry their own title and text and never merge.
+const group = item => Array.isArray(item?.names);
+
 export class ToastQueue {
   constructor(max = 4) { this.max = max; this.items = []; }
 
   push(item) {
     const last = this.items[this.items.length - 1];
-    if (item.kind === 'ach' && last?.kind === 'ach') { last.names = [...last.names, ...item.names]; return; }
-    this.items.push(item.kind === 'ach' ? { ...item, names: [...item.names] } : item);
+    if (group(item) && group(last)) { last.names = [...last.names, ...item.names]; return; }
+    this.items.push(group(item) ? { ...item, names: [...item.names] } : item);
     if (this.items.length > this.max) this.items.shift();
   }
 
@@ -45,7 +49,7 @@ export class ToastPager {
 }
 
 export function toastLine(item) {
-  if (item.kind !== 'ach') return { title: item.title, text: item.text };
+  if (!group(item)) return { title: item.title, text: item.text };
   const n = item.names.length;
   return n === 1 ? { title: 'Achievement', text: item.names[0] } : { title: `${n} achievements`, text: item.names.join(', ') };
 }

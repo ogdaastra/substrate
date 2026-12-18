@@ -35,6 +35,16 @@ test('past its cap the queue drops the oldest waiting item', () => {
   assert.equal(q.next().title, 'j3');
 });
 
+test('a titled pop-up in the achievement style keeps its own line', () => {
+  // Stress tests reuse the achievement style but carry their own title and text.
+  const passed = { title: 'Stress test passed', text: 'Air gap. Cooling x2, for good.', kind: 'ach' };
+  const q = new ToastQueue();
+  q.push(ach('Curio')); q.push(passed); q.push(ach('Distinguished'));
+  assert.deepEqual(toastLine(q.next()), { title: 'Achievement', text: 'Curio' });
+  assert.deepEqual(toastLine(q.next()), { title: 'Stress test passed', text: 'Air gap. Cooling x2, for good.' });
+  assert.deepEqual(toastLine(q.next()), { title: 'Achievement', text: 'Distinguished' });
+});
+
 test('toastLine passes other kinds through', () => {
   assert.deepEqual(toastLine({ title: 'Relic: Flake', text: 'Common', kind: 'relic r0' }), { title: 'Relic: Flake', text: 'Common' });
 });
