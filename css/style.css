@@ -273,7 +273,7 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border: 0; bo
   display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
   padding: 16px; min-width: 0; min-height: 0;
 }
-.chip-zone { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
+.chip-zone { position: relative; flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
 .die-wrap { display: none; }
 .flat .stage { pointer-events: auto; }
 .flat .die-wrap {
@@ -384,9 +384,9 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border: 0; bo
 .combo.pop b { animation: combo-pop 0.22s ease-out; }
 @keyframes combo-pop { from { transform: scale(1.35); } }
 
-/* Centre-stage announcements */
+/* Centre-stage announcements, centred on the chip */
 .splash {
-  position: absolute; left: 50%; top: 42%; translate: -50% -50%; z-index: 4;
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%; z-index: 4;
   display: grid; justify-items: center; gap: 2px; text-align: center; pointer-events: none;
   opacity: 0; --c: var(--cyan); width: max-content; max-width: 100%;
 }
@@ -683,7 +683,6 @@ dialog.wide { width: min(94vw, 760px); }
   .mom-bar { height: 4px; }
   .combo { top: 8%; right: 4%; }
   .combo b { font-size: 32px; }
-  .splash { top: 38%; }
   .splash b { font-size: 30px; }
   .splash.nova b { font-size: 38px; }
   .splash.escape b { font-size: 34px; }
@@ -768,3 +767,119 @@ body.cine-on .toasts, body.cine-on .floats, body.cine-on .splash { visibility: h
 @media (prefers-reduced-motion: reduce) {
   *, *::before { transition: none !important; animation: none !important; }
 }
+
+/* ==========================================================================
+   Calm (the default look; Stats → Effects → Full restores everything above).
+   One meaning per colour: teal is something you can act on, gold is prestige,
+   everything else is neutral. No coloured glow; dark legibility shadows stay.
+   Films (.cine) are left alone.
+   ========================================================================== */
+body.calm { --act: var(--cyan); --prestige: var(--gold); --warn: #FF7A59; --meter: #AEB8E8; }
+
+/* Header */
+body.calm .wordmark { background: none; color: var(--ink); filter: none; }
+body.calm .bank { text-shadow: 0 2px 18px rgba(4, 6, 24, 0.9); }
+body.calm .bank .unit, body.calm .hand { color: var(--dim); }
+body.calm .rate { color: var(--ink); text-shadow: none; }
+body.calm.overdrive .rate { color: var(--prestige); text-shadow: none; }
+body.calm .rank b { color: var(--ink); }
+body.calm .xp-bar { background: rgba(140, 160, 255, 0.16); }
+body.calm .xp-bar span { background: var(--meter); box-shadow: none; }
+body.calm #achBtn { color: var(--ink); }
+body.calm .ghost.danger { color: var(--warn); }
+
+/* Panels and tabs */
+body.calm .panel::before { background: var(--line); }
+body.calm .subtabs button::after { background: var(--ink); }
+body.calm .tabs { border-top-color: var(--line); }
+body.calm .tabs button[aria-pressed="true"] { border-bottom-color: var(--ink); }
+body.calm .seg button[aria-pressed="true"] { color: var(--deep); background: var(--ink); }
+body.calm #relicBtn .badge:not(:empty) { background: var(--act); }
+
+/* Hardware and cooling rows: one colour for every tier */
+body.calm .gen { --c: var(--act) !important; }
+body.calm .gen::before, body.calm .gen-bar span { box-shadow: none; }
+body.calm .gen.cant .tier { color: var(--dim); background: rgba(140, 160, 255, 0.1); }
+body.calm .gen-owned { font-size: 24px; color: var(--ink); text-shadow: none; }
+body.calm .gen-cost { color: var(--ink); }
+body.calm .gen.locked .gen-cost { color: var(--warn); }
+
+/* Research */
+body.calm .up-cost { color: var(--ink); }
+body.calm .up.can::before { box-shadow: none; }
+
+/* Prestige spend lists: perks, theorems, exploits, laws, branches and echoes */
+body.calm .perk .perk-cost { color: var(--prestige); }
+body.calm .perk.own .perk-cost { color: var(--dim); }
+body.calm .perk.can::before { background: var(--prestige); box-shadow: none; }
+body.calm .perk.can:hover { background: rgba(242, 196, 107, 0.07); }
+
+/* Prestige cards */
+body.calm .shrink { background: rgba(140, 160, 255, 0.06); box-shadow: inset 2px 0 0 var(--prestige); }
+body.calm .primary { background: var(--prestige); }
+body.calm .primary:disabled { background: rgba(140, 160, 255, 0.12); }
+
+/* Workloads and stress tests */
+body.calm .job.on { background: rgba(94, 224, 214, 0.04); }
+body.calm .job.on::before { background: var(--act); box-shadow: none; }
+body.calm .job-lvl, body.calm .para .job-lvl, body.calm .test-pass { color: var(--dim); }
+body.calm .job-bar span, body.calm .job.on .job-bar span { background: var(--act); box-shadow: none; animation: none; }
+body.calm .job-toggle { background: rgba(94, 224, 214, 0.14); color: var(--act); }
+body.calm .job-toggle:hover { background: rgba(94, 224, 214, 0.24); }
+body.calm .job-toggle[aria-pressed="true"] { background: rgba(140, 160, 255, 0.12); color: var(--dim); }
+body.calm .test.on { background: rgba(255, 122, 89, 0.05); }
+body.calm .test.on::before { background: var(--warn); box-shadow: none; }
+
+/* Status panel */
+body.calm .thermal { --heat: var(--meter); }
+body.calm .thermal[data-state="warm"] { --heat: #E8B45C; }
+body.calm .thermal[data-state="hot"] { --heat: var(--warn); }
+body.calm .thermal[data-state="hot"] .th-state { animation: none; }
+body.calm .th-fill { background: var(--heat); box-shadow: none; }
+body.calm .th-cap { box-shadow: none; }
+body.calm .dir-streak { color: var(--dim); }
+body.calm .dir-bar span { background: var(--act); box-shadow: none; }
+body.calm .sup-tag { color: var(--act); }
+body.calm .sup-time { color: var(--ink); }
+body.calm .sup-opt { background: rgba(94, 224, 214, 0.06); border-color: rgba(94, 224, 214, 0.25); }
+body.calm .sup-opt:hover, body.calm .sup-opt:focus-visible { background: rgba(94, 224, 214, 0.14); border-color: var(--act); }
+body.calm .sup-bar span { background: var(--act); box-shadow: none; }
+body.calm .mom-bar span, body.calm .momentum.focus .mom-bar span { background: var(--meter); box-shadow: none; animation: none; filter: none; }
+body.calm .momentum.od .mom-bar span { background: var(--prestige); box-shadow: none; animation: none; }
+body.calm .momentum .mom-val { color: var(--ink); text-shadow: none; }
+body.calm .momentum.od .mom-val { color: var(--prestige); }
+body.calm .momentum.focus.full { color: var(--ink); }
+
+/* Over the chip: buffs, overdrive edge, combo, splashes and click numbers */
+body.calm .buff { color: var(--ink); background: rgba(14, 20, 52, 0.85); box-shadow: none; animation: none; }
+body.calm .buff.flare { box-shadow: inset 2px 0 0 var(--act); }
+body.calm .buff.od { color: var(--prestige); }
+body.calm.overdrive .od-edge { opacity: 0.5; animation: none; }
+body.calm .combo b { font-size: 30px; color: var(--ink); text-shadow: 0 2px 16px rgba(4, 6, 24, 0.9); }
+body.calm .splash b {
+  font-size: 30px; color: var(--ink); background: none; -webkit-background-clip: border-box; background-clip: border-box;
+  filter: none; text-shadow: 0 2px 16px rgba(4, 6, 24, 0.9);
+}
+body.calm .splash.relic b { color: var(--c); }
+body.calm .splash.disc span { color: var(--ink); font-size: 16px; }
+body.calm .splash.on { animation: splash-calm 2.2s ease forwards; }
+@keyframes splash-calm { 0% { opacity: 0; } 12% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+body.calm .float, body.calm .float.hot, body.calm .float.dir-float { color: var(--ink); text-shadow: 0 2px 8px rgba(4, 6, 24, 0.9); }
+body.calm .float.crit { font-size: 24px; color: var(--ink); text-shadow: 0 2px 8px rgba(4, 6, 24, 0.9); }
+
+/* Toasts: a neutral stripe and an ink title; relics keep their rarity on the stripe */
+body.calm .toast::before { width: 3px; background: rgba(140, 160, 255, 0.45); box-shadow: none; }
+body.calm .toast strong { color: var(--ink); background: none; -webkit-background-clip: border-box; background-clip: border-box; }
+body.calm .toast.ach { background: rgba(18, 24, 62, 0.8); }
+body.calm .toast.relic::before { background: #B7C3E0; }
+body.calm .toast.relic.r1::before { background: #5EB8FF; }
+body.calm .toast.relic.r2::before { background: #B67BFF; }
+
+/* Controls and dialogs */
+body.calm input[type="range"]::-webkit-slider-runnable-track { background: rgba(140, 160, 255, 0.35); opacity: 1; }
+body.calm input[type="range"]::-moz-range-track { background: rgba(140, 160, 255, 0.35); opacity: 1; }
+body.calm input[type="range"]::-webkit-slider-thumb { box-shadow: none; }
+body.calm input[type="range"]::-moz-range-thumb { box-shadow: none; }
+body.calm .ach-item.got { background: rgba(140, 160, 255, 0.09); }
+body.calm .ach-item.got .ach-gem { background: var(--prestige); box-shadow: none; }
+body.calm .relic.got .relic-gem { box-shadow: none; filter: none; }
