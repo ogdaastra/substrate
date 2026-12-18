@@ -18,6 +18,7 @@ const pct = x => `${Math.round(x * 100)}%`;
 // The next prestige step, unless it lies past the ceiling of a double, where it can never arrive.
 const nextStep = (v, what, since) => (v >= G.CEIL ? `No more ${what}s fit under 10³⁰⁰ FLOP.` : `Next ${what} at ${fmt(v, 'FLOP')} computed since your last ${since}.`);
 const set = (id, v) => { const el = $(id); if (el.textContent !== v) el.textContent = v; };
+const tip = (id, v) => { const el = $(id); if (el.title !== v) el.title = v; };
 // A prestige fold's note: +3 axioms.
 const plus = (n, unit) => `+${count(n)} ${unit}${n === 1 ? '' : 's'}`;
 const NO_NOTE = { note: '', dot: false };
@@ -315,8 +316,7 @@ export class UI {
     const load = th.load;
     $('thPct').textContent = pct(load);
     $('thFill').style.transform = `scaleX(${Math.min(1, load / 1.5)})`;
-    $('thHeat').textContent = fmt(th.heat, 'W');
-    $('thCool').textContent = fmt(th.cooling, 'W');
+    tip('thermal', `Heat ${fmt(th.heat, 'W')} · Cooling ${fmt(th.cooling, 'W')}`);
     const state = th.throttle < 1 ? `Throttled to ${pct(th.throttle)}` : load > 0.85 ? 'Running warm' : 'Nominal';
     $('thState').textContent = state;
     $('thermal').dataset.state = th.throttle < 1 ? 'hot' : load > 0.85 ? 'warm' : 'ok';
@@ -361,8 +361,9 @@ export class UI {
       set('dirNum', G.dirCount(s, d, now));
       $('dirFill').style.transform = `scaleX(${G.dirProgress(s, d, now)})`;
       const left = 5 - (s.streak % 5);
-      set('dirStreak', s.streak ? `Streak ${s.streak} · ${left === 1 ? 'next one fires overdrive' : `${left} to overdrive`}` : '5 in a row fires overdrive');
-      set('dirReward', `+${fmt(G.dirReward(s, d), 'FLOP')} · ${G.dirXP(s)} XP${s.streak ? ` · ×${G.streakMult(s).toFixed(2)} streak` : ''}`);
+      set('dirStreak', s.streak ? `Streak ${s.streak}` : '');
+      tip('dir', `Reward +${fmt(G.dirReward(s, d), 'FLOP')} and ${G.dirXP(s)} XP. `
+        + (s.streak ? `Streak ${s.streak}, ×${G.streakMult(s).toFixed(2)}: ${left === 1 ? 'the next one fires overdrive' : `${left} more fire overdrive`}.` : 'Five in a row fire overdrive.'));
     }
 
     const od = G.overdriveLeft(s, now), mom = $('mom');

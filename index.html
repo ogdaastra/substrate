@@ -72,45 +72,42 @@
       <div class="splash" id="splash" aria-live="polite"></div>
       <div class="chip-zone" id="chipZone"><div class="die-wrap" id="dieWrap"></div></div>
       <p class="hint" id="hint"></p>
-      <section class="directive" id="dir" aria-label="Directive">
-        <div class="dir-head">
-          <span class="dir-tag">Directive</span>
-          <span class="dir-streak" id="dirStreak"></span>
-          <button class="dir-skip" id="dirSkip" title="Skip this directive. Your streak resets." aria-label="Skip directive. Your streak resets.">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5"/></svg>
-          </button>
+      <section class="hud" id="hud" aria-label="Status">
+        <section class="sup" id="sup" hidden aria-label="Superposition">
+          <div class="sup-head"><span class="sup-tag">Superposition</span><span class="sup-hint">Two futures. Collapse one before they decohere.</span><span class="sup-time" id="supTime"></span></div>
+          <div class="sup-opts" id="supOpts"></div>
+          <div class="sup-bar" aria-hidden="true"><span id="supFill"></span></div>
+        </section>
+        <section class="directive" id="dir" aria-label="Directive">
+          <div class="dir-main">
+            <span class="dir-text" id="dirText"></span><span class="dir-streak" id="dirStreak"></span><span class="dir-num" id="dirNum"></span>
+            <button class="dir-skip" id="dirSkip" title="Skip this directive. Your streak resets." aria-label="Skip directive. Your streak resets.">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5"/></svg>
+            </button>
+          </div>
+          <div class="dir-bar" aria-hidden="true"><span id="dirFill"></span></div>
+        </section>
+        <div class="meters">
+          <div class="momentum" id="mom" title="Momentum builds as you click, buy and complete directives. Fill it for overdrive.">
+            <span class="mom-label" id="momLabel">Momentum</span>
+            <span class="mom-bar" aria-hidden="true"><span id="momFill"></span></span>
+            <span class="mom-val" id="momVal">×1.00</span>
+          </div>
+          <div class="momentum focus" id="focus" title="Focus builds while this tab stays open, twice as fast while you play. Leave the tab and it drains within minutes.">
+            <span class="mom-label" id="focusLabel">Focus</span>
+            <span class="mom-bar" aria-hidden="true"><span id="focusFill"></span></span>
+            <span class="mom-val" id="focusVal">×1.00</span>
+          </div>
         </div>
-        <div class="dir-main"><span class="dir-text" id="dirText"></span><span class="dir-num" id="dirNum"></span></div>
-        <div class="dir-bar" aria-hidden="true"><span id="dirFill"></span></div>
-        <div class="dir-reward" id="dirReward"></div>
-      </section>
-      <section class="sup" id="sup" hidden aria-label="Superposition">
-        <div class="sup-head"><span class="sup-tag">Superposition</span><span class="sup-hint">Two futures. Collapse one before they decohere.</span><span class="sup-time" id="supTime"></span></div>
-        <div class="sup-opts" id="supOpts"></div>
-        <div class="sup-bar" aria-hidden="true"><span id="supFill"></span></div>
-      </section>
-      <div class="momentum" id="mom" title="Momentum builds as you click, buy and complete directives. Fill it for overdrive.">
-        <span class="mom-label" id="momLabel">Momentum</span>
-        <span class="mom-bar" aria-hidden="true"><span id="momFill"></span></span>
-        <span class="mom-val" id="momVal">×1.00</span>
-      </div>
-      <div class="momentum focus" id="focus" title="Focus builds while this tab stays open, twice as fast while you play. Leave the tab and it drains within minutes.">
-        <span class="mom-label" id="focusLabel">Focus</span>
-        <span class="mom-bar" aria-hidden="true"><span id="focusFill"></span></span>
-        <span class="mom-val" id="focusVal">×1.00</span>
-      </div>
-      <section class="thermal" id="thermal" aria-label="Thermals">
-        <div class="th-row">
-          <span class="th-label">Thermal load</span>
-          <span class="th-pct" id="thPct">0%</span>
-          <span class="th-state" id="thState">Nominal</span>
-        </div>
-        <div class="th-bar" aria-hidden="true"><span class="th-fill" id="thFill"></span><span class="th-cap"></span></div>
-        <div class="th-row th-nums">
-          <span>Heat <b id="thHeat">0 W</b></span>
-          <span>Cooling <b id="thCool">0 W</b></span>
-        </div>
-        <label class="th-clock"><span>Clock</span><input type="range" id="clock" min="0.5" max="2" step="0.05" value="1"><output id="clockOut" for="clock">1.00×</output></label>
+        <section class="thermal" id="thermal" aria-label="Thermals">
+          <div class="th-row">
+            <span class="th-label">Heat</span>
+            <span class="th-pct" id="thPct">0%</span>
+            <span class="th-state" id="thState">Nominal</span>
+            <label class="th-clock"><span>Clock</span><input type="range" id="clock" min="0.5" max="2" step="0.05" value="1"><output id="clockOut" for="clock">1.00×</output></label>
+          </div>
+          <div class="th-bar" aria-hidden="true"><span class="th-fill" id="thFill"></span><span class="th-cap"></span></div>
+        </section>
       </section>
       <button class="exec-key" id="execKey">Execute instructions (Enter)</button>
     </main>
