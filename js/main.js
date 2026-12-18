@@ -434,12 +434,12 @@ function finished(done) {
 
 // Achievements, automation and thermal warnings run a few times a second, not every frame.
 function slowTick(now) {
-  for (const a of G.checkAchievements(s)) {
-    ui.toast('Achievement unlocked', `${a.name}. ${a.desc}.`, 'ach');
+  const got = G.checkAchievements(s);
+  for (const a of got) {
+    ui.achievement(a.name);
     ui.log(`Achievement: ${a.name}`);
-    sfx.achievement();
-    scene?.flash('#F2C46B');
   }
+  if (got.length) { sfx.achievement(); scene?.flash('#F2C46B'); }
   const px = G.checkParadox(s);
   if (px) {
     ui.splash('Paradox resolved', `${px.name} · ${px.reward}`, 'escape', '#FF6BD5');

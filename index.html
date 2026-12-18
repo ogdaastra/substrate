@@ -265,7 +265,6 @@
       </div>
     </aside>
 
-    <footer class="log" id="log" aria-live="polite"></footer>
   </div>
 
   <div class="toasts" id="toasts" aria-live="polite"></div>
@@ -289,6 +288,8 @@
       <h2>Stats and save</h2>
       <dl class="stat-list" id="statList"></dl>
       <label class="slider vol"><span>Volume</span><input type="range" id="vol" min="0" max="1" step="0.05"><output id="volOut" for="vol"></output></label>
+      <h3 class="dlg-sub">Recent events</h3>
+      <ol class="history" id="history"></ol>
       <label for="saveText">Save data</label>
       <textarea id="saveText" rows="4" spellcheck="false" placeholder="Export to copy your save, or paste one here and import it."></textarea>
       <div class="dlg-actions">

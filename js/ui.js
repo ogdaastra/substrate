@@ -5,6 +5,7 @@ import {
 } from './data.js';
 import * as G from './game.js';
 import { fmt, fmtTime, short, count } from './format.js';
+import { ToastPager, toastLine, EventLog } from './notify.js';
 
 const $ = id => document.getElementById(id);
 const UP = Object.fromEntries(UPGRADES.map(u => [u.id, u]));
@@ -60,7 +61,17 @@ export class UI {
   constructor(state, hooks) {
     this.s = state; this.h = hooks; this.amt = 1; this.upKey = null; this.upEls = []; this.jobKey = null; this.perkKey = null;
     this.left = 'gens'; this.right = 'res'; this.splashes = []; this.splashOn = false; this.seenRelics = Object.keys(state.relics).length;
-    this.hold = false; this.heldToasts = [];
+    this.hold = false; this.events = new EventLog(40);
+    this.pager = new ToastPager({
+      show: item => {
+        const { title, text } = toastLine(item), t = document.createElement('div');
+        t.className = `toast ${item.kind || ''}`;
+        t.append(Object.assign(document.createElement('strong'), { textContent: title }), Object.assign(document.createElement('span'), { textContent: text }));
+        $('toasts').replaceChildren(t);
+      },
+      fade: () => $('toasts').firstElementChild?.classList.add('out'),
+      clear: () => $('toasts').replaceChildren(),
+    });
     $('gens').innerHTML = GENERATORS.map((g, i) => rowHTML('', g, i, g.color)).join('') + '<li class="mystery" id="mystery"></li>';
     $('coolers').innerHTML = COOLERS.map((k, i) => rowHTML('cooler', k, i, COOL_COLORS[i])).join('') + '<li class="mystery" id="coolMystery"></li>';
     this.rows = rowRefs('#gens .gen', GENERATORS);
@@ -78,9 +89,8 @@ export class UI {
   // While a cinematic plays, splashes and toasts wait their turn.
   setHold(on) {
     this.hold = on;
-    if (on) return;
-    for (const a of this.heldToasts.splice(0).slice(-3)) this.toast(...a);
-    if (!this.splashOn && this.splashes.length) this.nextSplash();
+    this.pager.hold(on);
+    if (!on && !this.splashOn && this.splashes.length) this.nextSplash();
   }
 
   // Desktop shows one section per side panel; phones show one section in total.
@@ -657,6 +667,11 @@ export class UI {
       ['Superpositions collapsed', count(s.sups)],
     ];
     $('statList').innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
+    $('history').replaceChildren(...this.events.list().map(({ msg, t }) => {
+      const li = document.createElement('li');
+      li.append(Object.assign(document.createElement('span'), { className: 'when', textContent: `${fmtTime((now - t) / 1000)} ago` }), ` ${msg}`);
+      return li;
+    }));
     $('saveText').value = '';
   }
 
@@ -669,21 +684,11 @@ export class UI {
     }).join('');
   }
 
-  log(msg) {
-    const el = document.createElement('span');
-    el.textContent = msg;
-    $('log').prepend(el);
-    while ($('log').children.length > 4) $('log').lastChild.remove();
-  }
+  // The event history, read in the Stats dialog.
+  log(msg) { this.events.add(msg); }
 
-  toast(title, text, kind = '') {
-    if (this.hold) { this.heldToasts.push([title, text, kind]); return; }
-    const t = document.createElement('div');
-    t.className = `toast ${kind}`;
-    t.append(Object.assign(document.createElement('strong'), { textContent: title }), Object.assign(document.createElement('span'), { textContent: text }));
-    $('toasts').append(t);
-    while ($('toasts').children.length > 3) $('toasts').firstChild.remove();
-    setTimeout(() => t.classList.add('out'), 4500);
-    setTimeout(() => t.remove(), 5000);
-  }
+  // Pop-ups go through the pager: one at a time, achievements that arrive together share a line.
+  toast(title, text, kind = '') { this.pager.push({ title, text, kind }); }
+
+  achievement(name) { this.pager.push({ kind: 'ach', names: [name] }); }
 }
